@@ -1,0 +1,885 @@
+{
+  "mode": "PANNs CNN14 + 信号处理融合",
+  "sensitivity": 1.0,
+  "per_file": [
+    {
+      "file": "cry_01.wav",
+      "true": "cry",
+      "detected": [
+        "cry",
+        "impact"
+      ],
+      "hit": true,
+      "false_positives": [
+        "impact"
+      ],
+      "mean_scores": {
+        "cry": 0.118,
+        "quarrel": 0.226,
+        "impact": 0.052,
+        "machine": 0.172
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "cry_02.wav",
+      "true": "cry",
+      "detected": [
+        "cry"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.577,
+        "quarrel": 0.444,
+        "impact": 0.0,
+        "machine": 0.024
+      },
+      "file_level_pred": "cry"
+    },
+    {
+      "file": "cry_03.wav",
+      "true": "cry",
+      "detected": [
+        "cry"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.375,
+        "quarrel": 0.121,
+        "impact": 0.0,
+        "machine": 0.041
+      },
+      "file_level_pred": "cry"
+    },
+    {
+      "file": "cry_04.wav",
+      "true": "cry",
+      "detected": [
+        "cry"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.234,
+        "quarrel": 0.353,
+        "impact": 0.011,
+        "machine": 0.012
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "cry_05.wav",
+      "true": "cry",
+      "detected": [
+        "cry"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.2,
+        "quarrel": 0.04,
+        "impact": 0.0,
+        "machine": 0.003
+      },
+      "file_level_pred": "cry"
+    },
+    {
+      "file": "cry_06.wav",
+      "true": "cry",
+      "detected": [
+        "cry"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.265,
+        "quarrel": 0.217,
+        "impact": 0.0,
+        "machine": 0.003
+      },
+      "file_level_pred": "cry"
+    },
+    {
+      "file": "cry_07.wav",
+      "true": "cry",
+      "detected": [
+        "cry",
+        "quarrel"
+      ],
+      "hit": true,
+      "false_positives": [
+        "quarrel"
+      ],
+      "mean_scores": {
+        "cry": 0.151,
+        "quarrel": 0.253,
+        "impact": 0.0,
+        "machine": 0.202
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "cry_08.wav",
+      "true": "cry",
+      "detected": [
+        "cry"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.316,
+        "quarrel": 0.034,
+        "impact": 0.0,
+        "machine": 0.002
+      },
+      "file_level_pred": "cry"
+    },
+    {
+      "file": "cry_09.wav",
+      "true": "cry",
+      "detected": [
+        "cry"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.443,
+        "quarrel": 0.016,
+        "impact": 0.004,
+        "machine": 0.0
+      },
+      "file_level_pred": "cry"
+    },
+    {
+      "file": "cry_10.wav",
+      "true": "cry",
+      "detected": [
+        "cry"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.307,
+        "quarrel": 0.126,
+        "impact": 0.0,
+        "machine": 0.001
+      },
+      "file_level_pred": "cry"
+    },
+    {
+      "file": "impact_01.wav",
+      "true": "impact",
+      "detected": [
+        "impact",
+        "impact",
+        "impact",
+        "impact",
+        "impact"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.018,
+        "quarrel": 0.023,
+        "impact": 0.23,
+        "machine": 0.034
+      },
+      "file_level_pred": "impact"
+    },
+    {
+      "file": "impact_02.wav",
+      "true": "impact",
+      "detected": [
+        "impact",
+        "impact",
+        "quarrel"
+      ],
+      "hit": true,
+      "false_positives": [
+        "quarrel"
+      ],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.262,
+        "impact": 0.271,
+        "machine": 0.001
+      },
+      "file_level_pred": "impact"
+    },
+    {
+      "file": "impact_03.wav",
+      "true": "impact",
+      "detected": [
+        "impact",
+        "impact",
+        "impact"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.226,
+        "impact": 0.239,
+        "machine": 0.006
+      },
+      "file_level_pred": "impact"
+    },
+    {
+      "file": "impact_04.wav",
+      "true": "impact",
+      "detected": [
+        "impact",
+        "impact"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.214,
+        "impact": 0.191,
+        "machine": 0.0
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "impact_05.wav",
+      "true": "impact",
+      "detected": [
+        "impact",
+        "impact",
+        "impact",
+        "impact",
+        "impact"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.009,
+        "impact": 0.348,
+        "machine": 0.0
+      },
+      "file_level_pred": "impact"
+    },
+    {
+      "file": "impact_06.wav",
+      "true": "impact",
+      "detected": [
+        "impact",
+        "impact",
+        "impact",
+        "impact",
+        "impact",
+        "impact"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.0,
+        "impact": 0.472,
+        "machine": 0.0
+      },
+      "file_level_pred": "impact"
+    },
+    {
+      "file": "impact_07.wav",
+      "true": "impact",
+      "detected": [
+        "impact"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.324,
+        "impact": 0.105,
+        "machine": 0.0
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "impact_08.wav",
+      "true": "impact",
+      "detected": [
+        "impact",
+        "impact"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.117,
+        "impact": 0.186,
+        "machine": 0.254
+      },
+      "file_level_pred": "machine"
+    },
+    {
+      "file": "impact_09.wav",
+      "true": "impact",
+      "detected": [
+        "impact"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.281,
+        "impact": 0.05,
+        "machine": 0.0
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "impact_10.wav",
+      "true": "impact",
+      "detected": [
+        "impact",
+        "impact",
+        "impact",
+        "impact",
+        "impact",
+        "impact",
+        "impact"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.36,
+        "impact": 0.623,
+        "machine": 0.0
+      },
+      "file_level_pred": "impact"
+    },
+    {
+      "file": "impact_11.wav",
+      "true": "impact",
+      "detected": [
+        "impact",
+        "impact",
+        "impact",
+        "impact",
+        "impact",
+        "impact"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.308,
+        "impact": 0.691,
+        "machine": 0.0
+      },
+      "file_level_pred": "impact"
+    },
+    {
+      "file": "machine_01.wav",
+      "true": "machine",
+      "detected": [
+        "machine"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.393,
+        "impact": 0.0,
+        "machine": 0.489
+      },
+      "file_level_pred": "machine"
+    },
+    {
+      "file": "machine_02.wav",
+      "true": "machine",
+      "detected": [
+        "machine"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.303,
+        "impact": 0.0,
+        "machine": 0.782
+      },
+      "file_level_pred": "machine"
+    },
+    {
+      "file": "machine_03.wav",
+      "true": "machine",
+      "detected": [
+        "quarrel"
+      ],
+      "hit": false,
+      "false_positives": [
+        "quarrel"
+      ],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.478,
+        "impact": 0.0,
+        "machine": 0.411
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "machine_04.wav",
+      "true": "machine",
+      "detected": [
+        "machine"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.0,
+        "impact": 0.0,
+        "machine": 0.732
+      },
+      "file_level_pred": "machine"
+    },
+    {
+      "file": "machine_05.wav",
+      "true": "machine",
+      "detected": [
+        "machine"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.0,
+        "impact": 0.0,
+        "machine": 0.6
+      },
+      "file_level_pred": "machine"
+    },
+    {
+      "file": "machine_06.wav",
+      "true": "machine",
+      "detected": [
+        "impact"
+      ],
+      "hit": false,
+      "false_positives": [
+        "impact"
+      ],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.43,
+        "impact": 0.111,
+        "machine": 0.119
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "machine_07.wav",
+      "true": "machine",
+      "detected": [
+        "machine"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.292,
+        "impact": 0.0,
+        "machine": 0.363
+      },
+      "file_level_pred": "machine"
+    },
+    {
+      "file": "machine_08.wav",
+      "true": "machine",
+      "detected": [
+        "quarrel"
+      ],
+      "hit": false,
+      "false_positives": [
+        "quarrel"
+      ],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.719,
+        "impact": 0.0,
+        "machine": 0.529
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "machine_09.wav",
+      "true": "machine",
+      "detected": [],
+      "hit": false,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.012,
+        "impact": 0.0,
+        "machine": 0.377
+      },
+      "file_level_pred": "machine"
+    },
+    {
+      "file": "machine_10.wav",
+      "true": "machine",
+      "detected": [
+        "machine"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.409,
+        "impact": 0.0,
+        "machine": 0.539
+      },
+      "file_level_pred": "machine"
+    },
+    {
+      "file": "noise_01.wav",
+      "true": "noise",
+      "detected": [],
+      "hit": false,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.05,
+        "impact": 0.0,
+        "machine": 0.006
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "noise_02.wav",
+      "true": "noise",
+      "detected": [],
+      "hit": false,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.064,
+        "impact": 0.03,
+        "machine": 0.006
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "noise_03.wav",
+      "true": "noise",
+      "detected": [],
+      "hit": false,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.068,
+        "impact": 0.0,
+        "machine": 0.0
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "noise_04.wav",
+      "true": "noise",
+      "detected": [],
+      "hit": false,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.0,
+        "impact": 0.0,
+        "machine": 0.034
+      },
+      "file_level_pred": "machine"
+    },
+    {
+      "file": "noise_05.wav",
+      "true": "noise",
+      "detected": [],
+      "hit": false,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.0,
+        "impact": 0.0,
+        "machine": 0.0
+      },
+      "file_level_pred": "cry"
+    },
+    {
+      "file": "noise_06.wav",
+      "true": "noise",
+      "detected": [],
+      "hit": false,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.224,
+        "impact": 0.0,
+        "machine": 0.299
+      },
+      "file_level_pred": "machine"
+    },
+    {
+      "file": "noise_07.wav",
+      "true": "noise",
+      "detected": [],
+      "hit": false,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.05,
+        "impact": 0.0,
+        "machine": 0.009
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "noise_08.wav",
+      "true": "noise",
+      "detected": [],
+      "hit": false,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.05,
+        "impact": 0.011,
+        "machine": 0.05
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "noise_09.wav",
+      "true": "noise",
+      "detected": [],
+      "hit": false,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.0,
+        "impact": 0.0,
+        "machine": 0.068
+      },
+      "file_level_pred": "machine"
+    },
+    {
+      "file": "noise_10.wav",
+      "true": "noise",
+      "detected": [],
+      "hit": false,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.0,
+        "quarrel": 0.0,
+        "impact": 0.0,
+        "machine": 0.14
+      },
+      "file_level_pred": "machine"
+    },
+    {
+      "file": "quarrel_01.wav",
+      "true": "quarrel",
+      "detected": [],
+      "hit": false,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.176,
+        "quarrel": 0.167,
+        "impact": 0.0,
+        "machine": 0.0
+      },
+      "file_level_pred": "cry"
+    },
+    {
+      "file": "quarrel_02.wav",
+      "true": "quarrel",
+      "detected": [
+        "quarrel"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.177,
+        "quarrel": 0.275,
+        "impact": 0.026,
+        "machine": 0.039
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "quarrel_03.wav",
+      "true": "quarrel",
+      "detected": [
+        "impact",
+        "impact",
+        "cry",
+        "impact"
+      ],
+      "hit": false,
+      "false_positives": [
+        "impact",
+        "impact",
+        "cry",
+        "impact"
+      ],
+      "mean_scores": {
+        "cry": 0.111,
+        "quarrel": 0.402,
+        "impact": 0.121,
+        "machine": 0.26
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "quarrel_04.wav",
+      "true": "quarrel",
+      "detected": [
+        "cry"
+      ],
+      "hit": false,
+      "false_positives": [
+        "cry"
+      ],
+      "mean_scores": {
+        "cry": 0.556,
+        "quarrel": 0.697,
+        "impact": 0.066,
+        "machine": 0.0
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "quarrel_05.wav",
+      "true": "quarrel",
+      "detected": [],
+      "hit": false,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.052,
+        "quarrel": 0.284,
+        "impact": 0.0,
+        "machine": 0.007
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "quarrel_06.wav",
+      "true": "quarrel",
+      "detected": [
+        "quarrel"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.172,
+        "quarrel": 0.394,
+        "impact": 0.0,
+        "machine": 0.217
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "quarrel_07.wav",
+      "true": "quarrel",
+      "detected": [
+        "cry",
+        "impact"
+      ],
+      "hit": false,
+      "false_positives": [
+        "cry",
+        "impact"
+      ],
+      "mean_scores": {
+        "cry": 0.367,
+        "quarrel": 0.578,
+        "impact": 0.061,
+        "machine": 0.005
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "quarrel_08.wav",
+      "true": "quarrel",
+      "detected": [
+        "quarrel"
+      ],
+      "hit": true,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.047,
+        "quarrel": 0.493,
+        "impact": 0.012,
+        "machine": 0.0
+      },
+      "file_level_pred": "quarrel"
+    },
+    {
+      "file": "quarrel_09.wav",
+      "true": "quarrel",
+      "detected": [],
+      "hit": false,
+      "false_positives": [],
+      "mean_scores": {
+        "cry": 0.168,
+        "quarrel": 0.122,
+        "impact": 0.0,
+        "machine": 0.0
+      },
+      "file_level_pred": "cry"
+    },
+    {
+      "file": "quarrel_10.wav",
+      "true": "quarrel",
+      "detected": [
+        "cry"
+      ],
+      "hit": false,
+      "false_positives": [
+        "cry"
+      ],
+      "mean_scores": {
+        "cry": 0.492,
+        "quarrel": 0.572,
+        "impact": 0.039,
+        "machine": 0.0
+      },
+      "file_level_pred": "quarrel"
+    }
+  ],
+  "window_confusion": {
+    "cry": {
+      "quarrel": 28,
+      "cry": 58,
+      "machine": 6,
+      "impact": 1
+    },
+    "quarrel": {
+      "cry": 27,
+      "quarrel": 74,
+      "impact": 4,
+      "machine": 4
+    },
+    "impact": {
+      "impact": 57,
+      "machine": 1,
+      "quarrel": 9,
+      "cry": 1
+    },
+    "machine": {
+      "quarrel": 24,
+      "machine": 59,
+      "impact": 1
+    }
+  },
+  "window_recall": {
+    "cry": 0.6236559139784946,
+    "quarrel": 0.6788990825688074,
+    "impact": 0.8382352941176471,
+    "machine": 0.7023809523809523
+  }
+}

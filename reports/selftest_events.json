@@ -1,0 +1,700 @@
+{
+  "results": [
+    {
+      "file": "cry_99.wav",
+      "duration": 3.0,
+      "mode": "fusion",
+      "events": [
+        {
+          "start": 0.0,
+          "end": 3.0,
+          "duration": 3.0,
+          "type": "cry",
+          "label": "哭泣",
+          "score": 1.0,
+          "level": "info",
+          "peak_time": 0.0,
+          "evidence": {
+            "rms_db": -12.1,
+            "transient": 1.0,
+            "harmonicity": 0.88,
+            "flux": 0.489
+          },
+          "id": 1
+        }
+      ],
+      "windows": [
+        {
+          "start": 0.0,
+          "scores": {
+            "cry": 1.0,
+            "quarrel": 0.5746654681861401,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 0.5,
+          "scores": {
+            "cry": 1.0,
+            "quarrel": 0.2760009765625,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 1.0,
+          "scores": {
+            "cry": 1.0,
+            "quarrel": 0.09252929687500001,
+            "impact": 0.0,
+            "machine": 0.0015833966028522798
+          }
+        },
+        {
+          "start": 1.5,
+          "scores": {
+            "cry": 1.0,
+            "quarrel": 0.5709865391254425,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 2.0,
+          "scores": {
+            "cry": 1.0,
+            "quarrel": 0.273681640625,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "file": "impact_99.wav",
+      "duration": 3.0,
+      "mode": "fusion",
+      "events": [
+        {
+          "start": 0.3,
+          "end": 0.8,
+          "duration": 0.5,
+          "type": "impact",
+          "label": "撞击/掉落",
+          "score": 1.0,
+          "level": "critical",
+          "peak_time": 0.4,
+          "evidence": {
+            "rms_db": -28.0,
+            "transient": 78.5,
+            "peak_db": -16.1
+          },
+          "id": 1
+        },
+        {
+          "start": 1.4,
+          "end": 1.9,
+          "duration": 0.5,
+          "type": "impact",
+          "label": "撞击/掉落",
+          "score": 1.0,
+          "level": "critical",
+          "peak_time": 1.5,
+          "evidence": {
+            "rms_db": -31.0,
+            "transient": 55.1,
+            "peak_db": -19.1
+          },
+          "id": 2
+        },
+        {
+          "start": 2.3,
+          "end": 2.8,
+          "duration": 0.5,
+          "type": "impact",
+          "label": "撞击/掉落",
+          "score": 1.0,
+          "level": "critical",
+          "peak_time": 2.4,
+          "evidence": {
+            "rms_db": -26.9,
+            "transient": 68.6,
+            "peak_db": -17.1
+          },
+          "id": 3
+        }
+      ],
+      "windows": [
+        {
+          "start": 0.0,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 1.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 0.5,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 1.0,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 1.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 1.5,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 1.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 2.0,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 1.0,
+            "machine": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "file": "machine_99.wav",
+      "duration": 3.0,
+      "mode": "fusion",
+      "events": [
+        {
+          "start": 0.0,
+          "end": 3.0,
+          "duration": 3.0,
+          "type": "machine",
+          "label": "机器异响",
+          "score": 0.969,
+          "level": "warning",
+          "peak_time": 0.5,
+          "evidence": {
+            "rms_db": -16.6,
+            "transient": 1.1,
+            "harmonicity": 0.986,
+            "flux": 0.105
+          },
+          "id": 1
+        }
+      ],
+      "windows": [
+        {
+          "start": 0.0,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.18912760875818907,
+            "impact": 0.0,
+            "machine": 0.9680753230145184
+          }
+        },
+        {
+          "start": 0.5,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.18912019069501987,
+            "impact": 0.0,
+            "machine": 0.9707070468588519
+          }
+        },
+        {
+          "start": 1.0,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.18910019759129204,
+            "impact": 0.0,
+            "machine": 0.968403422333709
+          }
+        },
+        {
+          "start": 1.5,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.18909599781088185,
+            "impact": 0.0,
+            "machine": 0.9666555086644516
+          }
+        },
+        {
+          "start": 2.0,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.18912898453757554,
+            "impact": 0.0,
+            "machine": 0.9687893656416771
+          }
+        }
+      ]
+    },
+    {
+      "file": "mic_clap_test.wav",
+      "duration": 12.0,
+      "mode": "fusion",
+      "events": [
+        {
+          "start": 4.19,
+          "end": 4.69,
+          "duration": 0.5,
+          "type": "impact",
+          "label": "撞击/掉落",
+          "score": 0.358,
+          "level": "critical",
+          "peak_time": 4.29,
+          "evidence": {
+            "rms_db": -53.4,
+            "transient": 189.8,
+            "peak_db": -42.7
+          },
+          "id": 1
+        },
+        {
+          "start": 5.59,
+          "end": 6.09,
+          "duration": 0.5,
+          "type": "impact",
+          "label": "撞击/掉落",
+          "score": 0.437,
+          "level": "critical",
+          "peak_time": 5.69,
+          "evidence": {
+            "rms_db": -52.9,
+            "transient": 231.1,
+            "peak_db": -41.1
+          },
+          "id": 2
+        },
+        {
+          "start": 5.91,
+          "end": 6.41,
+          "duration": 0.5,
+          "type": "impact",
+          "label": "撞击/掉落",
+          "score": 0.602,
+          "level": "critical",
+          "peak_time": 6.01,
+          "evidence": {
+            "rms_db": -48.8,
+            "transient": 142.7,
+            "peak_db": -38.0
+          },
+          "id": 3
+        },
+        {
+          "start": 8.09,
+          "end": 8.59,
+          "duration": 0.5,
+          "type": "impact",
+          "label": "撞击/掉落",
+          "score": 0.46,
+          "level": "critical",
+          "peak_time": 8.19,
+          "evidence": {
+            "rms_db": -51.7,
+            "transient": 255.4,
+            "peak_db": -40.9
+          },
+          "id": 4
+        },
+        {
+          "start": 8.4,
+          "end": 8.9,
+          "duration": 0.5,
+          "type": "impact",
+          "label": "撞击/掉落",
+          "score": 0.559,
+          "level": "critical",
+          "peak_time": 8.5,
+          "evidence": {
+            "rms_db": -47.4,
+            "transient": 107.9,
+            "peak_db": -38.8
+          },
+          "id": 5
+        },
+        {
+          "start": 10.41,
+          "end": 10.91,
+          "duration": 0.5,
+          "type": "impact",
+          "label": "撞击/掉落",
+          "score": 0.747,
+          "level": "critical",
+          "peak_time": 10.51,
+          "evidence": {
+            "rms_db": -43.7,
+            "transient": 459.0,
+            "peak_db": -33.3
+          },
+          "id": 6
+        },
+        {
+          "start": 11.04,
+          "end": 11.54,
+          "duration": 0.5,
+          "type": "impact",
+          "label": "撞击/掉落",
+          "score": 0.647,
+          "level": "critical",
+          "peak_time": 11.14,
+          "evidence": {
+            "rms_db": -49.0,
+            "transient": 470.6,
+            "peak_db": -37.0
+          },
+          "id": 7
+        }
+      ],
+      "windows": [
+        {
+          "start": 0.0,
+          "scores": {
+            "cry": 0.03478992040567081,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 0.5,
+          "scores": {
+            "cry": 0.011586823285392811,
+            "quarrel": 0.43539428710937506,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 1.0,
+          "scores": {
+            "cry": 0.05303467154044654,
+            "quarrel": 0.0290728517411955,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 1.5,
+          "scores": {
+            "cry": 0.005094257147781716,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 2.0,
+          "scores": {
+            "cry": 0.03866003970144605,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 2.5,
+          "scores": {
+            "cry": 0.03922055547881509,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 3.0,
+          "scores": {
+            "cry": 0.0575928950947701,
+            "quarrel": 0.0,
+            "impact": 0.024758248201337915,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 3.5,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 0.35783052869329957,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 4.0,
+          "scores": {
+            "cry": 0.0007314434036193723,
+            "quarrel": 0.0,
+            "impact": 0.3549399047716272,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 4.5,
+          "scores": {
+            "cry": 0.12950743244683469,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 5.0,
+          "scores": {
+            "cry": 0.1401437246853255,
+            "quarrel": 0.0,
+            "impact": 0.4368410672010277,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 5.5,
+          "scores": {
+            "cry": 0.05010822252154559,
+            "quarrel": 0.0,
+            "impact": 0.5963404243214229,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 6.0,
+          "scores": {
+            "cry": 0.09275320519886311,
+            "quarrel": 0.0,
+            "impact": 0.6018831114516929,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 6.5,
+          "scores": {
+            "cry": 0.0218480104057952,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 7.0,
+          "scores": {
+            "cry": 0.06124206008789636,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 7.5,
+          "scores": {
+            "cry": 0.049880127195488025,
+            "quarrel": 0.0,
+            "impact": 0.4603837139102497,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 8.0,
+          "scores": {
+            "cry": 0.22046534710917906,
+            "quarrel": 0.0,
+            "impact": 0.5587594780407271,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 8.5,
+          "scores": {
+            "cry": 0.37394176782847577,
+            "quarrel": 0.0,
+            "impact": 0.5263085609023899,
+            "machine": 0.0017634739839906808
+          }
+        },
+        {
+          "start": 9.0,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.005777962203257321,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 9.5,
+          "scores": {
+            "cry": 0.06537973950202842,
+            "quarrel": 0.04240926106770834,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 10.0,
+          "scores": {
+            "cry": 0.1681919888656848,
+            "quarrel": 0.005594889322916668,
+            "impact": 0.7339953252247402,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 10.5,
+          "scores": {
+            "cry": 0.03965310014644764,
+            "quarrel": 0.0,
+            "impact": 0.7467097282409668,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 11.0,
+          "scores": {
+            "cry": 0.20500126490084689,
+            "quarrel": 0.0,
+            "impact": 0.6468936778006775,
+            "machine": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "file": "noise_99.wav",
+      "duration": 3.0,
+      "mode": "fusion",
+      "events": [],
+      "windows": [
+        {
+          "start": 0.0,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 0.5,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 1.0,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0534779354929924
+          }
+        },
+        {
+          "start": 1.5,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 2.0,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "file": "quarrel_99.wav",
+      "duration": 3.0,
+      "mode": "fusion",
+      "events": [
+        {
+          "start": 0.0,
+          "end": 3.0,
+          "duration": 3.0,
+          "type": "quarrel",
+          "label": "争吵",
+          "score": 0.59,
+          "level": "warning",
+          "peak_time": 2.0,
+          "evidence": {
+            "rms_db": -5.5,
+            "transient": 1.2,
+            "harmonicity": 0.78,
+            "flux": 0.672
+          },
+          "id": 1
+        }
+      ],
+      "windows": [
+        {
+          "start": 0.0,
+          "scores": {
+            "cry": 0.15713805024920666,
+            "quarrel": 0.42967350787348,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 0.5,
+          "scores": {
+            "cry": 0.14985074369915735,
+            "quarrel": 0.4352568237070617,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 1.0,
+          "scores": {
+            "cry": 0.13537799524010333,
+            "quarrel": 0.5537345249024762,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 1.5,
+          "scores": {
+            "cry": 0.2448936255889063,
+            "quarrel": 0.602026812671601,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 2.0,
+          "scores": {
+            "cry": 0.25890047573582675,
+            "quarrel": 0.6146949577857701,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        }
+      ]
+    }
+  ]
+}

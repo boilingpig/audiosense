@@ -1,0 +1,181 @@
+{
+  "results": [
+    {
+      "file": "cry_01.wav",
+      "duration": 8.0,
+      "mode": "fusion",
+      "events": [
+        {
+          "start": 2.0,
+          "end": 4.5,
+          "duration": 2.5,
+          "type": "cry",
+          "label": "哭泣",
+          "score": 0.703,
+          "level": "info",
+          "peak_time": 3.0,
+          "evidence": {
+            "rms_db": -32.0,
+            "transient": 7.8,
+            "harmonicity": 0.484,
+            "flux": 0.069
+          },
+          "id": 1
+        },
+        {
+          "start": 7.39,
+          "end": 7.89,
+          "duration": 0.5,
+          "type": "impact",
+          "label": "撞击/掉落",
+          "score": 0.756,
+          "level": "critical",
+          "peak_time": 7.49,
+          "evidence": {
+            "rms_db": -43.6,
+            "transient": 815.0,
+            "peak_db": -31.9
+          },
+          "id": 2
+        }
+      ],
+      "windows": [
+        {
+          "start": 0.0,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 0.5,
+          "scores": {
+            "cry": 0.20540555612059808,
+            "quarrel": 0.3280736741607906,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 1.0,
+          "scores": {
+            "cry": 0.06266526803718857,
+            "quarrel": 0.3268111493462129,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 1.5,
+          "scores": {
+            "cry": 0.1999626302043274,
+            "quarrel": 0.21337995466042303,
+            "impact": 0.027713422443881617,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 2.0,
+          "scores": {
+            "cry": 0.8475239519678582,
+            "quarrel": 0.2598138626280907,
+            "impact": 0.0,
+            "machine": 0.24753491700100777
+          }
+        },
+        {
+          "start": 2.5,
+          "scores": {
+            "cry": 0.8409510648675574,
+            "quarrel": 0.3418464582867153,
+            "impact": 0.0,
+            "machine": 0.1305690525414222
+          }
+        },
+        {
+          "start": 3.0,
+          "scores": {
+            "cry": 0.4198382721487091,
+            "quarrel": 0.33307737979753577,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 3.5,
+          "scores": {
+            "cry": 0.2379434037129441,
+            "quarrel": 0.3083434401038352,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 4.0,
+          "scores": {
+            "cry": 0.0790068095953563,
+            "quarrel": 0.20282002650409475,
+            "impact": 0.0,
+            "machine": 0.9164671301042999
+          }
+        },
+        {
+          "start": 4.5,
+          "scores": {
+            "cry": 0.06639520256523362,
+            "quarrel": 0.2895250938256708,
+            "impact": 0.0,
+            "machine": 0.12721039477035084
+          }
+        },
+        {
+          "start": 5.0,
+          "scores": {
+            "cry": 0.32311757378576084,
+            "quarrel": 0.3835270633353786,
+            "impact": 0.0,
+            "machine": 0.42864012339634927
+          }
+        },
+        {
+          "start": 5.5,
+          "scores": {
+            "cry": 0.4697350579734153,
+            "quarrel": 0.093712293931871,
+            "impact": 0.0,
+            "machine": 0.3059593424694947
+          }
+        },
+        {
+          "start": 6.0,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 6.5,
+          "scores": {
+            "cry": 0.4590120471125354,
+            "quarrel": 0.0,
+            "impact": 0.7558378560202462,
+            "machine": 0.13220341883819814
+          }
+        },
+        {
+          "start": 7.0,
+          "scores": {
+            "cry": 0.7238271346751317,
+            "quarrel": 0.3147211707009616,
+            "impact": 0.0,
+            "machine": 0.2888761598001713
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>环境音频智能情绪识别系统 · 实时监测</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1a2438; --line: #2b3a55; --text: #e8eef8;
+    --muted: #8ba0bd; --cry: #3b82f6; --quarrel: #f59e0b;
+    --impact: #ef4444; --machine: #a855f7; --ok: #22c55e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.6 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 20px; border-bottom: 1px solid var(--line); background: #131c2e;
+  }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; }
+  .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.off { background: var(--impact); }
+  .tag { color: var(--muted); font-size: 12px; }
+
+  .toolbar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 20px; background: #16203300; border-bottom: 1px solid var(--line);
+    background: #121a2a;
+  }
+  .toolbar .group { display: flex; align-items: center; gap: 6px; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button {
+    background: transparent; color: var(--muted); border: 0; padding: 6px 14px;
+    cursor: pointer; font-size: 13px;
+  }
+  .seg button.active { background: #2b6cb0; color: #fff; font-weight: 600; }
+  .seg button:hover:not(.active) { background: #1e2a41; color: var(--text); }
+  select, input[type="checkbox"] + label { color: var(--text); }
+  select {
+    background: #0d1524; color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 8px; font-size: 13px; max-width: 260px;
+  }
+  label.chk { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; cursor: pointer; }
+  .hint { color: #fbbf24; font-size: 12px; }
+
+  main { display: grid; grid-template-columns: 360px 1fr; gap: 16px; padding: 16px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .panel h2 { font-size: 13px; color: var(--muted); margin: 0 0 12px; font-weight: 600; letter-spacing: .5px; }
+
+  .level-wrap { margin-bottom: 18px; }
+  .level-bar { height: 26px; background: #0d1524; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
+  .level-fill { height: 100%; width: 0%; transition: width .12s linear;
+    background: linear-gradient(90deg, #22c55e, #eab308 60%, #ef4444); }
+  .level-num { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  .score { margin-bottom: 12px; }
+  .score-top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+  .score-bar { height: 10px; background: #0d1524; border-radius: 5px; overflow: hidden; }
+  .score-fill { height: 100%; width: 0%; transition: width .18s ease-out; }
+
+  .events { max-height: calc(100vh - 260px); overflow-y: auto; }
+  .evt {
+    display: grid; grid-template-columns: 62px 1fr auto; gap: 12px; align-items: center;
+    padding: 10px 12px; margin-bottom: 8px; border-radius: 10px;
+    border-left: 4px solid var(--line); background: #162033;
+    animation: pop .25s ease-out;
+  }
+  @keyframes pop { from { transform: translateY(-6px); opacity: 0 } to { transform: none; opacity: 1 } }
+  .evt .time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; }
+  .evt .name { font-weight: 600; }
+  .evt .meta { color: var(--muted); font-size: 12px; }
+  .evt button {
+    background: #22304a; color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 12px;
+  }
+  .evt button:hover { background: #2c3d5c; }
+  .empty { color: var(--muted); text-align: center; padding: 40px 0; font-size: 13px; }
+  .timeline { display: flex; gap: 2px; height: 8px; margin-top: 10px; }
+  .timeline i { flex: 1; background: #0d1524; border-radius: 2px; }
+  footer { padding: 8px 20px 20px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot off" id="dot"></span>
+  <h1>环境音频智能情绪识别系统</h1>
+  <span class="tag" id="mode">连接中…</span>
+  <span class="tag" style="margin-left:auto" id="clock"></span>
+</header>
+
+<div class="toolbar">
+  <div class="group">
+    <span class="tag">音源</span>
+    <div class="seg">
+      <button id="btnMic" onclick="switchMode('mic')">麦克风</button>
+      <button id="btnReplay" onclick="switchMode('replay')">回放文件</button>
+    </div>
+  </div>
+  <div class="group">
+    <select id="src" title="选择要回放的素材"></select>
+    <label class="chk"><input type="checkbox" id="loop" checked /> 循环</label>
+  </div>
+  <div class="group">
+    <span id="srcHint" class="tag"></span>
+  </div>
+  <span class="hint" id="micWarn" style="display:none">
+    麦克风 5 秒没有信号，请检查系统输入音量 / 隐私开关
+  </span>
+</div>
+
+<main>
+  <section class="panel">
+    <h2>实时电平</h2>
+    <div class="level-wrap">
+      <div class="level-bar"><div class="level-fill" id="levelFill"></div></div>
+      <div class="level-num"><span id="levelDb">-∞ dBFS</span><span id="elapsed">0.0 s</span></div>
+    </div>
+
+    <h2>四类事件实时得分</h2>
+    <div id="scores"></div>
+
+    <h2>最近 60 秒</h2>
+    <div class="timeline" id="timeline"></div>
+  </section>
+
+  <section class="panel">
+    <h2>事件告警（点击可回放）</h2>
+    <div class="events" id="events">
+      <div class="empty">等待事件…（拍一下手 / 说句话试试）</div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  判定链：滑窗 1s/步长 0.5s → PANNs CNN14 + 信号处理融合 → 时序平滑 → 阈值+冷却 → 互斥抑制。
+  类型：哭泣（蓝）/ 争吵（橙）/ 撞击（红）/ 机器异响（紫）。
+</footer>
+
+<script>
+const TYPES = {
+  cry:     { name: "哭泣",     color: "#3b82f6" },
+  quarrel: { name: "争吵",     color: "#f59e0b" },
+  impact:  { name: "撞击/掉落", color: "#ef4444" },
+  machine: { name: "机器异响", color: "#a855f7" },
+};
+const LEVEL = { info: "提示", warning: "警告", critical: "紧急" };
+const $ = (id) => document.getElementById(id);
+
+// 得分条
+const scoreEls = {};
+for (const [key, cfg] of Object.entries(TYPES)) {
+  const wrap = document.createElement("div");
+  wrap.className = "score";
+  wrap.innerHTML = `
+    <div class="score-top"><span>${cfg.name}</span><span id="sv-${key}">0.00</span></div>
+    <div class="score-bar"><div class="score-fill" id="sf-${key}"
+         style="background:${cfg.color}"></div></div>`;
+  $("scores").appendChild(wrap);
+  scoreEls[key] = { fill: null, val: null };
+}
+for (const key of Object.keys(TYPES)) {
+  scoreEls[key].fill = $("sf-" + key);
+  scoreEls[key].val  = $("sv-" + key);
+}
+
+// 时间线
+const TICKS = 60;
+for (let i = 0; i < TICKS; i++) $("timeline").appendChild(document.createElement("i"));
+
+let currentKind = null;
+let silentFrames = 0;
+
+function setKindUI(kind, file) {
+  currentKind = kind;
+  $("btnMic").classList.toggle("active", kind === "mic");
+  $("btnReplay").classList.toggle("active", kind === "replay");
+  $("srcHint").textContent = kind === "replay" ? `正在回放：${file || "-"}`
+                          : kind === "mic" ? "正在监听麦克风" : "已停止";
+  $("micWarn").style.display = "none";
+  silentFrames = 0;
+}
+
+function clearEvents() {
+  $("events").innerHTML = '<div class="empty">等待事件…（拍一下手 / 说句话试试）</div>';
+}
+
+function renderEvent(evt, prepend) {
+  const cfg = TYPES[evt.type] || { name: evt.label, color: "#64748b" };
+  const div = document.createElement("div");
+  div.className = "evt";
+  div.style.borderLeftColor = cfg.color;
+  div.innerHTML = `
+    <div class="time">${Number(evt.start).toFixed(2)}s</div>
+    <div>
+      <div class="name" style="color:${cfg.color}">${evt.label}
+        <span class="meta">· ${LEVEL[evt.level] || evt.level}
+        · 得分 ${Number(evt.score ?? 0).toFixed(2)}
+        · 持续 ${evt.duration ?? "?"}s</span></div>
+      <div class="meta">结束 ${Number(evt.end).toFixed(2)}s</div>
+    </div>
+    <div>${evt.clip ? `<button data-clip="${evt.clip}">回放</button>` : ""}</div>`;
+  const box = $("events");
+  box.querySelector(".empty")?.remove();
+  if (prepend) box.prepend(div); else box.appendChild(div);
+  div.querySelector("button")?.addEventListener("click", (e) => {
+    new Audio(e.target.dataset.clip).play().catch(() => alert("片段已不存在"));
+  });
+}
+
+function tick(type) {
+  const grid = $("timeline").children;
+  for (let i = TICKS - 1; i > 0; i--) grid[i].style.background = grid[i - 1].style.background;
+  grid[TICKS - 1].style.background = type ? (TYPES[type]?.color || "#64748b") : "#0d1524";
+}
+
+async function loadSources() {
+  try {
+    const j = await (await fetch("/api/sources")).json();
+    const sel = $("src");
+    sel.innerHTML = "";
+    for (const s of j.sources) {
+      const o = document.createElement("option");
+      o.value = s.name;
+      o.textContent = `${s.name}（${s.duration ?? "?"}s）`;
+      sel.appendChild(o);
+    }
+    const prefer = ["impact_02.wav", "cry_02.wav", "impact_01.wav"];
+    for (const p of prefer) {
+      if (j.sources.some((s) => s.name === p)) { sel.value = p; break; }
+    }
+  } catch (e) { console.warn("加载素材列表失败", e); }
+}
+
+async function switchMode(mode) {
+  const body = { mode };
+  if (mode === "replay") {
+    body.file = $("src").value;
+    body.loop = $("loop").checked;
+  }
+  try {
+    const r = await fetch("/api/switch", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const j = await r.json();
+    if (!j.ok) { alert("切换失败：" + (j.error || "未知错误")); return; }
+    $("micWarn").style.display = "none";
+  } catch (e) {
+    alert("切换失败：" + e.message);
+  }
+}
+
+function connect() {
+  const ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => { $("dot").className = "dot on"; };
+  ws.onclose = () => {
+    $("dot").className = "dot off";
+    $("mode").textContent = "连接断开，3 秒后重连…";
+    setTimeout(connect, 3000);
+  };
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === "hello") {
+      $("mode").textContent = msg.mode;
+      setKindUI(msg.kind, msg.file);
+      clearEvents();
+      (msg.events || []).forEach((evt) => renderEvent(evt, false));
+    } else if (msg.type === "mode") {
+      setKindUI(msg.kind, msg.file);
+      clearEvents();
+      (msg.events || []).forEach((evt) => renderEvent(evt, false));
+    } else if (msg.type === "error") {
+      $("srcHint").textContent = "错误：" + msg.message;
+    } else if (msg.type === "frame") {
+      const lv = Math.max(0, Math.min(1, msg.level || 0));
+      $("levelFill").style.width = (lv * 100).toFixed(0) + "%";
+      $("levelDb").textContent = `${msg.rms_db} dBFS`;
+      $("elapsed").textContent = `${msg.t}s`;
+      for (const [key, el] of Object.entries(scoreEls)) {
+        const v = (msg.scores && msg.scores[key]) || 0;
+        el.fill.style.width = (v * 100).toFixed(0) + "%";
+        el.val.textContent = v.toFixed(2);
+      }
+      // 麦克风模式下的"没信号"提示
+      if (currentKind === "mic") {
+        silentFrames = (msg.rms_db ?? 0) < -60 ? silentFrames + 1 : 0;
+        $("micWarn").style.display = silentFrames > 100 ? "inline" : "none";
+      }
+    } else if (msg.type === "event") {
+      renderEvent(msg.event, true);
+      tick(msg.event.type);
+    }
+  };
+  setInterval(() => {
+    if (ws.readyState === WebSocket.OPEN) ws.send("ping");
+  }, 20000);
+}
+
+setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("zh-CN"); }, 1000);
+loadSources();
+connect();
+</script>
+</body>
+</html>

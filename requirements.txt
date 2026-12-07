@@ -1,0 +1,25 @@
+# 环境音频智能情绪识别系统 —— 依赖清单
+# 版本已固定并在 Python 3.12 + Windows 上实测通过，避免 pip 依赖回溯（会很慢）。
+#
+# 国内装不上/太慢时加镜像：
+#   pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+#
+# 阶段0/1：音频处理与可视化
+numpy==1.26.4
+scipy==1.13.1
+librosa==0.10.2.post1
+numba==0.60.0
+llvmlite==0.43.0
+soundfile==0.12.1
+sounddevice==0.4.7
+matplotlib==3.9.2
+
+# 阶段2：预训练音频事件模型（CPU 版即可；Windows 上 PyPI 的 torch 就是 CPU 版，198MB）
+torch==2.2.2
+torchaudio==2.2.2
+panns-inference==0.1.1
+
+# 阶段4：Web 服务与实时推送
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+python-multipart==0.0.34

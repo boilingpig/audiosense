@@ -1,0 +1,41 @@
+# ===== 不能传的东西（体积大 / 二进制）=====
+# 虚拟环境：1.65GB，别人用自己的机器重建
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# 模型权重：312MB，超过 GitHub 单文件 100MB 上限会被拒收
+# （models/event_clf.pkl 只有 103KB，是训练产物，要传）
+models/*.pth
+models/*.pt
+models/*.onnx
+
+# 音频素材：二进制且体积大，不适合进 Git（别人用脚本重新下载）
+data/raw/*.wav
+data/eval/*.wav
+data/eval_holdout/*.wav
+data/_selftest/
+data/processed/
+data/embeddings.npz
+data/_fsd/
+reports/clips/
+*.tmp
+
+# 但素材来源清单要传（报告要引用）
+!data/raw/SOURCES.csv
+!data/raw/.gitkeep
+!data/eval/MANIFEST.csv
+
+# 运行时日志
+reports/_*.log
+reports/_*.err
+
+# ===== 编辑器与系统文件 =====
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+~$*
+.DS_Store

@@ -1,0 +1,183 @@
+{
+  "results": [
+    {
+      "file": "cry_02.wav",
+      "duration": 10.0,
+      "mode": "fusion",
+      "events": [],
+      "windows": [
+        {
+          "start": 0.0,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 0.5,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 1.0,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 1.5,
+          "scores": {
+            "cry": 0.10075438198427757,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 2.0,
+          "scores": {
+            "cry": 0.04362958589750816,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 2.5,
+          "scores": {
+            "cry": 0.23865161836147308,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 3.0,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.017232259114583336,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 3.5,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 4.0,
+          "scores": {
+            "cry": 0.0,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 4.5,
+          "scores": {
+            "cry": 0.023626144914260072,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 5.0,
+          "scores": {
+            "cry": 0.026632939660032058,
+            "quarrel": 0.05348565413073335,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 5.5,
+          "scores": {
+            "cry": 0.029807575635888154,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 6.0,
+          "scores": {
+            "cry": 0.07653610681841123,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 6.5,
+          "scores": {
+            "cry": 0.01693415002661393,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 7.0,
+          "scores": {
+            "cry": 0.014087484634587638,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 7.5,
+          "scores": {
+            "cry": 0.05956978723406792,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 8.0,
+          "scores": {
+            "cry": 0.0677705553376948,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 8.5,
+          "scores": {
+            "cry": 0.011756270940791359,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.0
+          }
+        },
+        {
+          "start": 9.0,
+          "scores": {
+            "cry": 0.3726764506896276,
+            "quarrel": 0.0,
+            "impact": 0.0,
+            "machine": 0.05280079078729964
+          }
+        }
+      ]
+    }
+  ]
+}
