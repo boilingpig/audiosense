@@ -1,0 +1,25 @@
+{
+  "backbone": "ced",
+  "n_clips": 374,
+  "n_gt_events": 776,
+  "oracle_gt_as_prediction": 1.0,
+  "oracle_boundary_with_model_judgement": {
+    "f1": 0.8663,
+    "precision": 1.0,
+    "recall": 0.7642,
+    "kept": 593,
+    "dropped": 183,
+    "threshold": 0.5
+  },
+  "actual_system": {
+    "median": 1,
+    "threshold": 0.6,
+    "merge_gap": 0,
+    "event_f1": 0.3373,
+    "event_p": 0.3729,
+    "event_r": 0.308,
+    "segment_f1": 0.8715,
+    "fa_per_hour": 318.41,
+    "n_pred": 641
+  }
+}

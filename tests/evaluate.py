@@ -41,13 +41,15 @@ def true_label(path):
     return key if key in CLASSES else "unknown"
 
 
-def evaluate(files, tagger, labels, label_map, sensitivity=1.0, force_fallback=False):
+def evaluate(files, backbone, label_map, sensitivity=1.0, force_fallback=False,
+             backbone_kind=None):
     per_file, window_rows = [], []
     for path in files:
         import librosa
         y, sr = librosa.load(str(path), sr=SAMPLE_RATE, mono=True)
-        frames = sliding_inference(y, sr, tagger, labels, label_map,
-                                   force_fallback=force_fallback)
+        frames = sliding_inference(y, sr, backbone, label_map,
+                                   force_fallback=force_fallback,
+                                   backbone_kind=backbone_kind)
         events = decide(frames, sensitivity=sensitivity, y=y, sr=sr)
         true = true_label(path)
         detected = [e["type"] for e in events]
@@ -90,6 +92,8 @@ def main():
                     help="输出文件名后缀：reports/evaluation_<后缀>.md（避免覆盖）")
     ap.add_argument("--no-clf", action="store_true",
                     help="禁用训练好的分类器，走规则版（用于对照实验）")
+    ap.add_argument("--backbone", default="ced", choices=["ced", "panns"],
+                    help="骨干网络（默认 ced）")
     args = ap.parse_args()
 
     if args.no_clf:
@@ -117,20 +121,21 @@ def main():
         print(f"[抽样] 分层抽样：每类最多 {args.per_class} 个，"
               f"共 {len(files)}/{len(all_files)} 个文件")
 
-    tagger = labels = label_map = None
+    backbone = label_map = None
     mode = "信号处理降级"
     if not args.fallback_only:
-        loaded, err = load_tagger()
+        loaded, err = load_tagger(args.backbone)
         if loaded is None:
             print(f"[警告] 模型不可用（{err}），改用降级路径")
         else:
-            tagger, labels = loaded
-            label_map, _ = resolve_map(labels, verbose=False)
-            mode = "PANNs CNN14 + 信号处理融合"
+            backbone = loaded
+            label_map, _ = resolve_map(backbone.labels(), verbose=False)
+            mode = f"{backbone.name} 骨干 + 信号处理融合"
     print(f"[评测] {len(files)} 个文件 | 灵敏度 {args.sensitivity} | 识别模式：{mode}\n")
 
-    per_file, window_rows = evaluate(files, tagger, labels, label_map,
-                                     args.sensitivity, args.fallback_only)
+    per_file, window_rows = evaluate(files, backbone, label_map,
+                                     args.sensitivity, args.fallback_only,
+                                     args.backbone)
 
     # ---- 文件级结果 ----
     by_true = defaultdict(list)

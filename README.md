@@ -3,306 +3,291 @@
 > 给机器装上"耳朵 + 常识"：听出环境里 **有人在哭 / 有人在吵 / 有东西掉了 / 机器不对劲**，并实时报警。
 > 不是"语音识别说了什么字"，而是"环境智能感知发生了什么"。
 
-**当前进度：阶段 0（录音）+ 阶段 1（特征与切片）+ 阶段 2（事件识别）+ 阶段 3（时间轴判定）已就绪并实测通过。**
-实测：5 个自测音频 → 四类事件各命中 1 个，噪声负样本零误报；5 个文件含加载模型共 8.4 秒（CPU）。
-阶段 4（实时麦克风 + 网页）待做。
+---
 
-## 模型权重准备（阶段2 必需，约 312MB）
+## 当前状态（v2，如实说明）
 
-`panns_inference` 官方下载用 `wget`（Windows 没有），且官方 Zenodo 源国内常超时，所以本项目改为**手动下载到项目内**：
+| 模块 | 状态 | 实测依据 |
+|---|---|---|
+| 阶段 0 录音 | ✅ 可用 | `src/record.py` |
+| 阶段 1 特征与切片 | ✅ 可用 | `src/features.py`、`slice_windows.py` |
+| 阶段 2 事件识别 | ✅ **已换骨干为 CED-Base** | 场景级 mAP **0.937**（原 PANNs 0.828） |
+| 阶段 3 时间轴判定 | ✅ 可用 | 事件级 F1 **0.337**（见下方"诚实的局限"） |
+| 阶段 3.5 迁移学习探针 | ✅ 已训练 | 留出集准确率 **88.6%**（3 类） |
+| 阶段 4 实时 + 网页 | ✅ 可用 | 冒烟测试通过（切换音源/事件推送/片段回放） |
+| 阶段 5 评测 | ✅ **已升级到 DCASE 口径** | 事件级 F1 / 段级 F1 / 每小时误报 |
 
-```powershell
-# 国内镜像（实测 2MB/s，约 2~3 分钟）
-Invoke-WebRequest -Uri "https://hf-mirror.com/thelou1s/panns-inference/resolve/main/Cnn14_mAP%3D0.431.pth" `
-  -OutFile "models\Cnn14_mAP=0.431.pth"
+### 诚实的局限（答辩必须主动讲）
 
-# 标签表：panns_inference 在 import 时会找 ~/panns_data/class_labels_indices.csv
-New-Item -ItemType Directory -Path "$env:USERPROFILE\panns_data" -Force | Out-Null
-Invoke-WebRequest -Uri "http://storage.googleapis.com/us_audioset/youtube_corpus/v1/csv/class_labels_indices.csv" `
-  -OutFile "$env:USERPROFILE\panns_data\class_labels_indices.csv"
-```
+1. **事件级 F1 只有 0.337**，不是"效果好"。但我用 oracle 诊断定位了瓶颈：
+   给定完美边界时 F1 能到 **0.866**，说明**模型分得清事件，是 1 秒窗的边界误差
+   （±500ms）吃掉了分数，而评测容差只有 200ms**。详细分析与下一步方案见
+   [改进实验记录](docs/改进实验记录.md) §4。
+2. **哭泣与争吵没有可用训练数据**。DCASE 官方的 DESED 只有 10 类，
+   **不含婴儿哭声、不含争吵**。目前这两类仍走 v1 的弱路径（AudioSet 标签映射），
+   探针只能训练 3 类（撞击 / 机器异响 / 无事件）。详见 §6。
+3. **争吵是 proxy 任务**。调研了 AMI、DIHARD、AISHELL-4、AliMeeting、CHiME-6、
+   IEMOCAP 等十余个数据集，**没有任何公开数据集把 "quarrel" 作为声学事件标注**。
 
-自检（会打印 AudioSet 527 类里哪些标签名对不上）：
-
-```powershell
-python src\infer.py --check-map
-```
-
-
-## 零素材也能先自测（30 秒）
-
-还没录素材？用合成音频验证整条链路：
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-python _tools\make_test_audio.py                       # 生成 5 类合成音频
-python src\pipeline.py data\_selftest --fallback-only   # 跑事件判定
-```
-
-预期输出（每类各 1 个事件，噪声 0 个）：
-
-```
-=== cry_99.wav ===      [i]   0.00s ~ 3.00s  哭泣（提示，得分 1.0）
-=== impact_99.wav ===   [!!!] 0.00s ~ 0.40s  撞击/掉落（紧急，得分 1.0）
-=== machine_99.wav ===  [!]   0.00s ~ 3.00s  机器异响（警告，得分 0.969）
-=== noise_99.wav ===    检测到 0 个事件
-=== quarrel_99.wav ===  [!]   0.00s ~ 3.00s  争吵（警告，得分 0.59）
-```
-
+> 与其报一个"窗口级 90% 准确率"的虚高数字，不如把瓶颈量化清楚。
+> 这是本项目 v2 相对 v1 最重要的改进。
 
 ---
 
-## 一、5 分钟跑通（复制粘贴）
+## 五分钟跑通（从零到能演示）
 
 ```powershell
-cd D:\audio-sense
+# 1) 环境（用 uv 最快，会自动装 Python 3.11）
+uv venv --python 3.11 .venv
+uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+#    没有 uv 的话：py -3.11 -m venv .venv; .\.venv\Scripts\Activate.ps1; pip install -r requirements.txt
 
-# 0. 注意：本项目已从 C 盘迁到 D 盘（C 盘只剩几 GB），虚拟环境是一起搬过来的，
-#    如果你删了 .venv 需要重建，就执行下面 1、2 两步。
-# 1. 建虚拟环境（Python 3.10~3.12，3.13 有库装不上）
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+# 2) 拉数据与权重（都带断点续传 + 完整性校验，可重复执行）
+python _tools\fetch_models.py            # CED-Base（默认骨干，343MB）
+python _tools\fetch_desed.py             # DESED 公开评测集（692 clip，含强标签）
+#    要做对照实验再补：python _tools\fetch_models.py --panns  # PANNs（原方案，327MB）
 
-# 2. 装依赖（版本已固定；国内加镜像，否则 pip 依赖回溯会非常慢）
-pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+# 3) 自检（12 项，应全绿）
+python tests\regression.py
 
-# 3. 自检：缺什么它会告诉你
-python src/check_env.py
+# 4) 训练探针（约 8 分钟）
+python _tools\train_classifier.py --extract --desed --backbone ced
+python _tools\train_classifier.py --train   --desed --backbone ced
 
-# 4. 看麦克风编号
-python src/record.py list
-
-# 5. 开录（类别 序号 秒数）
-python src/record.py run cry 1 8
-python src/record.py run impact 1 6
-
-# 6. 出图 + 出数据清单
-python src/features.py data/raw/cry_01.wav
-python src/features.py --grid impact data/raw/impact_*.wav
-python src/slice_windows.py
+# 5) 起服务并演示
+python src\server.py                     # 浏览器打开 http://127.0.0.1:8000
+python _tools\smoke_server.py --port 8000  # 无浏览器时用它验证
 ```
 
-出图在 `reports/figs/`，切片和数据清单在 `data/processed/`。
-
-> 如果 PowerShell 提示"禁止运行脚本"，执行一次：
-> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+**没录素材也能演示**：`/api/sources` 会同时扫描 `data/raw`（自录）与
+`data/eval_desed/wav`（692 个公开评测 clip），页面下拉框直接有货。
 
 ---
 
-## 二、目录结构
+## v2 相对 v1 改了什么
+
+### 1. 骨干：PANNs CNN14 → **CED-Base**
+
+| | PANNs CNN14 | **CED-Base** |
+|---|---|---|
+| AudioSet mAP | 0.431 | **0.500** |
+| 嵌入维度 | 2048 | **768** |
+| 场景级 mAP（DESED 10 类） | 0.828 | **0.937** |
+| 窗口级 macro-F1 | 0.770 | **0.819** |
+| CPU 单窗推理 | ~100ms | **~60ms** |
+
+- 5 次独立分组划分中 **CED 5/5 胜出**，最差一次（0.925）仍高于 PANNs 最好一次（0.844）
+- McNemar 检验 **p = 0.0003**
+- CED 在**全部 10 个类别**上 AP 都更高（+0.13 ~ +0.28）
+- PANNs 保留为 `--backbone panns`，用于对照实验
+
+### 2. 评测：文件级召回 → **DCASE 事件级指标**
+
+v1 用"文件级召回率 + 窗口级混淆矩阵"，后者因为 1s 窗 / 0.5s 步长会把同一事件数 3~5 次，天然虚高。
+
+v2 用 `sed_eval` 算事件级 F1，参数照 DCASE 官方口径（onset 容差 200ms、
+offset 容差 max(200ms, 20%×时长)），并新增 **每小时误报次数**。
+
+### 3. 工程可复现性
+
+| v1 问题 | v2 修法 |
+|---|---|
+| 素材全被 gitignore，克隆后无法演示 | `_tools/fetch_desed.py` 一条命令拉 692 clip |
+| 权重靠手工 curl 且**无校验**（实测截断也不报错） | `_tools/fetch_models.py` 断点续传 + 魔数校验 |
+| `scikit-learn` 漏在 requirements 外 | 已补 |
+| 探针加载失败**静默降级**到规则版，用户不知道 | `info["backend"]` 显式暴露 `clf`/`fusion`/`dsp` |
+| 换骨干后 AudioSet 标签名不匹配，整类证据静默消失 | 映射表支持 `"全名|精简名"` 别名 |
+| CED 分类头静默丢失，`tag()` 返回嵌入而非概率 | 显式复原 `outputlayer` 并用回归测试守住 |
+| `--device` 死参数、`python-multipart` 无用依赖 | 已修 / 已删 |
+
+---
+
+## 目录结构
 
 ```
 audio-sense/
 ├─ data/
-│  ├─ raw/            # 原始录音：cry_01.wav、impact_02.wav …（文件名前缀=类别）
-│  └─ processed/      # 切片结果 + index.csv 清单
-├─ models/            # 阶段2 预训练权重、阶段3 异常检测模型
-├─ notebooks/         # 探索性分析（随意）
-├─ reports/figs/      # 报告用的图片都在这
+│  ├─ raw/               # 自录素材（cry_01.wav …，文件名前缀=类别）
+│  ├─ eval_desed/        # DESED 公开评测集（fetch_desed.py 生成）
+│  └─ processed/         # 滑窗切片 + index.csv
+├─ models/
+│  ├─ ced-base/          # CED-Base 权重（默认骨干）
+│  ├─ Cnn14_mAP=0.431.pth# PANNs 权重（对照用，可选）
+│  ├─ probe_ced.pkl      # CED 嵌入上训练的探针
+│  └─ probe_panns.pkl    # PANNs 嵌入上训练的探针
 ├─ src/
-│  ├─ config.py         # 全局参数：采样率、窗口、类别、AudioSet 映射表
-│  ├─ check_env.py      # 环境自检
-│  ├─ record.py         # 【阶段0】录音（带实时电平条）
-│  ├─ features.py       # 【阶段1】波形/梅尔谱/统计量出图
-│  ├─ slice_windows.py  # 【阶段1】滑窗切片 + index.csv
-│  ├─ infer.py          # 【阶段2】事件识别：预训练模型 + 信号处理降级双路
-│  ├─ pipeline.py       # 【阶段3】滑窗推理 + 时序判定 + 互斥抑制 → events.json
-│  ├─ stream.py         # 【阶段4】实时音频流（麦克风/文件回放）+ 在线检测
-│  └─ server.py         # 【阶段4】FastAPI + WebSocket 服务
-├─ static/index.html    # 【阶段4】网页：电平条 + 四类得分 + 事件时间线 + 回放
-└─ tests/               # 评测脚本（evaluate.py：混淆矩阵/召回率/误报）
+│  ├─ config.py          # 全局参数 + 骨干选择 + AudioSet 映射
+│  ├─ backbones.py       # 【新】骨干抽象层（CED / PANNs 可切换）
+│  ├─ check_env.py       # 环境自检
+│  ├─ record.py          # 【阶段0】录音
+│  ├─ features.py        # 【阶段1】波形/梅尔谱/统计量
+│  ├─ slice_windows.py   # 【阶段1】滑窗切片
+│  ├─ infer.py           # 【阶段2】识别（探针 / 双路融合 / 降级）
+│  ├─ pipeline.py        # 【阶段3】时序判定 → events.json
+│  ├─ stream.py          # 【阶段4】实时流
+│  └─ server.py          # 【阶段4】FastAPI + WebSocket
+├─ static/index.html     # 【阶段4】单页网页
+├─ tests/
+│  ├─ eval_events.py     # 【新】事件级 F1（DCASE 口径）
+│  ├─ oracle_ceiling.py  # 【新】瓶颈诊断（oracle 上限）
+│  ├─ window_study.py    # 【新】窗长实验
+│  ├─ fine_grained.py    # 【新】细粒度实验（失败记录）
+│  ├─ two_stage.py       # 【新】两阶段实验
+│  ├─ regression.py      # 【新】交付前回归测试（12 项）
+│  └─ evaluate.py        # v1 的文件级评测（保留对照）
+├─ _tools/
+│  ├─ fetch.py           # 【新】通用断点续传下载器
+│  ├─ fetch_models.py    # 【新】一键下载+校验权重
+│  ├─ fetch_desed.py     # 【新】下载+解包 DESED
+│  ├─ compare_backbones.py # 【新】骨干对比
+│  ├─ eval_clip.py       # 【新】场景级多标签评测（含 bootstrap CI）
+│  ├─ robustness.py      # 【新】5 次划分稳健性
+│  ├─ train_classifier.py# 【阶段3.5】探针训练
+│  ├─ smoke_server.py    # 【新】服务端冒烟测试
+│  └─ …                  # 标定/合成音频/评测集构建等工具
+├─ docs/
+│  ├─ 改进实验记录.md     # 【新】全部实验的实测数据与结论
+│  ├─ SED评测口径调研.md  # 【新】评测方法论调研
+│  ├─ 模型与数据调研.md   # 【新】SOTA 模型与数据集调研
+│  ├─ 素材采集指南.md
+│  └─ 项目分步计划.md
+└─ requirements.txt
 ```
 
 ---
 
-## 阶段 2 / 3 怎么用
+## 各阶段怎么用
+
+### 阶段 0/1：录音、特征与切片
 
 ```powershell
-# 阶段2：单个文件识别，打印四类得分与判定来源
-python src\infer.py data\raw\cry_01.wav
-python src\infer.py data\raw\cry_01.wav --top5     # 附带模型 AudioSet Top-5 原始标签
-
-# 阶段3：整段音频 → 事件时间线
-python src\pipeline.py data\raw\cry_01.wav
-python src\pipeline.py data\raw --save-clips       # 同时切出事件音频片段
-python src\pipeline.py data\raw --sensitivity 1.5  # 灵敏度实验（阈值放宽）
-
-# 没网/没装模型时的降级路径（纯信号处理规则）
-python src\pipeline.py data\raw\cry_01.wav --fallback-only
+python src\record.py list                      # 看麦克风编号
+python src\record.py run cry 1 8                # 录 8 秒"哭泣"
+python src\record.py run quarrel 1 12           # 争吵要两个人录
+python src\features.py data\raw\cry_01.wav      # 出波形+梅尔谱图
+python src\features.py --grid impact data\raw\impact_*.wav
+python src\slice_windows.py                     # 切片 + index.csv
 ```
 
-**双路融合设计**（本项目的一个技术点）：
-
-| 事件 | 主判定 | 原因 |
-|---|---|---|
-| 哭泣 | 预训练模型为主（信号处理 ×0.7 保底） | 语义特征强，但需真实录音才能发挥 |
-| 争吵 | 预训练模型为主（信号处理 ×0.7 保底） | 需结合响度、谱通量、过零率综合判 |
-| 撞击/掉落 | **信号处理为主（逐峰检测）** | 瞬态事件在 1 秒窗里模型概率常低于 0.01，帧能量突增反而极可靠；且必须逐峰检测，不能按"持续时间"判定 |
-| 机器异响 | 两者相当（信号处理 ×0.9 保底） | 谐波性 + 低频占比可解释性强 |
-
-规则：模型概率 < 0.05 视为"模型不表态"，直接采用信号处理判定；否则取两者加权最大。
-
-**撞击/掉落的三个实测判据**（阈值不是拍的，是 `python _tools\calibrate_impact.py <音频>` 标定出来的）：
-
-| 判据 | 含义 | 实测分界 |
-|---|---|---|
-| 瞬态比 | 最响帧 / 中位帧 | 真实拍手 71~471，持续哭喊 1.6~44.8 → 以 **40** 为界 |
-| 峰后衰减 | 峰值后 100~200ms 能量 / 峰值能量 | 拍手 0.002~0.019，人声起音 0.28~0.70 → 以 **0.15** 为界 |
-| 峰值绝对响度 | 最响帧的 dBFS | 低于 **-50 dBFS** 不算撞击（否则安静房间里的呼吸声会误报） |
-
-为什么需要前两条：房间安静时中位数响度接近 0，任何声音的"瞬态比"都会爆表——
-实测一段真实哭声在没有这两条时，被额外误报出 **7 次撞击**。
-
-⚠️ **重要限制**：合成音频（`data/_selftest`）只能验证代码链路，**不能验证模型效果**——
-我合成的"哭声"在模型眼里是 `Music 0.79 / Theremin`，因为合成音本质是乐音。
-模型效果必须用**真人真物录音**验证，这正是下一步要做的事。
-
-## 评测（阶段 5 核心）
+### 阶段 2：单文件识别
 
 ```powershell
-python tests\evaluate.py                      # 评测 data/raw 全部素材
-python tests\evaluate.py --sensitivity 1.3    # 灵敏度实验（做阈值-召回率曲线用）
-python tests\evaluate.py --fallback-only      # 只评测信号处理降级路径（对比用）
+python src\infer.py data\eval_desed\wav\1Ro0FgMWTUE_120_130.wav
+python src\infer.py data\raw\cry_01.wav --top5          # 附 AudioSet Top-5
+python src\infer.py --check-map                          # 检查标签映射
+python src\infer.py x.wav --backbone panns               # 用旧骨干对照
+python src\infer.py x.wav --fallback-only                # 无模型降级路径
 ```
 
-输出：终端评测表 + `reports/evaluation.md`（报告直接引用）+ `reports/evaluation.json`（详细数据）。
+输出会标出实际走的是哪条通路：
 
-**当前成绩（143 个留出文件，从未参与训练）—— 规则版 vs 训练版对照**：
+```
+=== x.wav ===  [clf]        ← clf=探针 / fusion=双路融合 / dsp=纯信号处理
+```
 
-| 类别 | 规则版（文件级 / 窗口级） | **训练版（文件级 / 窗口级）** |
-|---|---|---|
-| 哭泣 | 74% / 51% | **89% / 70%** |
-| 争吵 | 43% / 53% | **86% / 73%** |
-| 撞击/掉落 | 74% / 67% | **97% / 92%** |
-| 机器异响 | 34% / 44% | **76% / 87%** |
-| 噪声误报 | 6 条 | 8 条 |
-| **四类合计（文件级）** | **53%** | **87%** |
-
-复现命令（同一批文件、同一份数据）：
+### 阶段 3：事件时间线
 
 ```powershell
-python tests\evaluate.py --dir data\eval_holdout --out holdout_rules --no-clf   # 规则版
-python tests\evaluate.py --dir data\eval_holdout --out holdout_clf              # 训练版
+python src\pipeline.py data\eval_desed\wav --json reports\events.json
+python src\pipeline.py data\raw\cry_01.wav --save-clips
+python src\pipeline.py data\raw --sensitivity 1.5
 ```
 
-**训练版**（阶段 3.5，迁移学习）：
-- 特征：PANNs CNN14 的 2048 维嵌入（按 1 秒窗提取，与推理粒度一致）
-- 分类器：标准化 + 多项逻辑回归（`class_weight=balanced`），5 类含 `none`
-- 训练：11,649 个窗口（来自 721 段公开音频的 80%）
-- **留出集准确率 77.3%**（143 个文件从未参与训练）；分组 5 折交叉验证 76.7%
-- 训练脚本：`python _tools\train_classifier.py --extract` → `python _tools\train_classifier.py`
-- 结果报告：`reports/classifier.md`、`reports/evaluation_holdout_clf.md`
-
-⚠️ **方法和坑（答辩很可能问）**：
-1. 如果用训练过的数据评测，会得到接近 **100%** 的假象——这是数据泄漏，本项目所有成绩均来自留出集。
-2. 交叉验证必须**按文件分组**，否则同一段音频的相邻窗口同时进训练和验证，指标会虚高。
-3. 分类器只在 80% 数据上训练，**留出集永久隔离**，这样"公开数据训练 / 自录数据测试"的划分才立得住。
-
-已知不足：
-- `quarrel` 的训练数据仍是 FSD50K 的 `Shout`/`Screaming`（单人喊叫），不是真实两人争吵；
-  真实场景请两位成员对录（`python src\record.py run quarrel 1 12`）。
-- `none` 类召回 73%、精确率 55%：正常说话与争吵的边界仍然模糊，这是下一轮要补的数据。
-- 哭泣 F1 65%：哭声在婴儿哭与成人喊之间有重叠，容易与争吵混。
-
-**素材来源**：
-- ESC-50（Piczak 2015, CC BY-NC 3.0）→ `python _tools\fetch_esc50.py`
-- FSD50K（Fonseca et al. 2022, CC-BY）→ `python _tools\fetch_fsd50k.py` / `python _tools\build_eval_set.py`
-- 两段喊叫叠加的合成样本（数据增强，SOURCES.csv 中标为 `SYNTHETIC-mix`）
-- 项目成员自录
-
-逐条登记在 `data/raw/SOURCES.csv` 与 `data/eval/MANIFEST.csv`，报告里照抄即可。
-（FSD50K 是 CC-BY，报告必须写明出处。）
-
-## 阶段 4：网页实时监测
+### 阶段 4：网页实时监测
 
 ```powershell
-python src\server.py                                         # 麦克风实时监听
-python src\server.py --replay data\raw\impact_02.wav --loop   # 回放循环（没麦克风也能演示）
-python src\server.py --port 8010 --speed 2                    # 换端口 / 倍速回放
+python src\server.py                              # 麦克风
+python src\server.py --replay 1Ro0FgMWTUE_120_130.wav --loop   # 回放
+python src\server.py --port 8010 --backbone panns
 ```
+
 浏览器打开 `http://127.0.0.1:8000`。
 
-**页面顶部可直接切换音源**（不用重启服务）：
+**页面设计成一台"纸带记录仪"**，因为监测的本质就是时间轴上的连续记录：
 
-- 点「麦克风」→ 监听真实环境（页面会提示"麦克风 5 秒没有信号"，帮你排查静音问题）
-- 点「回放文件」→ 从下拉框选 `data/raw` 里任意素材（51 个），可勾选循环
-- 切换时会重建检测会话：清空事件、重置时序状态，旧线程 1.5 秒内退出
+- **主视觉**：一条实时滚动的纸带 —— 上方是声压曲线（量程按当前数据自适应，
+  左下角标出实际显示范围；会话刚开始时左侧用淡斜纹表示时间尚未走到），
+  下方四条通道是四类事件的触发带，得分越过判决阈值就填成该类颜色
+- **事件刻线**：每报一个事件，在带子上打一道竖线加小三角
+- **得分表**：竖线是判决阈值，越过即高亮；标题旁实时显示"最活跃：机器异响 0.66"，
+  避免看到一排 `0.00` 时误以为程序坏了
+- **事件记录**：按时间倒序，含得分 / 持续 / 告警等级，点「回放」听对应片段
+- 顶部右侧显示识别通路（`探针` / `融合` / `纯规则`），对应后端 `info["backend"]`，
+  杜绝 v1 那种"静默降级"看不见的问题
+- 移动端（≤620px）单列重排且不丢字段；尊重 `prefers-reduced-motion`；键盘可达
+  （`Tab` 焦点环、按钮用 `aria-pressed` 表达选中态）
 
-页面内容：实时电平条、四类事件实时得分、最近 60 秒事件时间线、告警卡片
-（按等级配色，点击可回放对应音频片段）。
-
-服务端接口：
+界面预览：[桌面](docs/界面预览-桌面.png) · [移动端](docs/界面预览-移动端.png)
 
 | 接口 | 作用 |
 |---|---|
 | `GET /` | 网页 |
-| `GET /api/status` | 当前音源、事件数、判定参数 |
-| `GET /api/sources` | 可回放的素材列表（含时长、类别） |
-| `POST /api/switch` | 切换音源：`{"mode":"mic"}` / `{"mode":"replay","file":"impact_02.wav","loop":true}` |
-| `GET /api/events` | 历史事件列表 |
-| `GET /audio/{id}` | 事件音频片段（wav） |
-| `WS /ws` | 实时推送：`frame`（电平+得分，20 帧/秒）与 `event`（告警） |
+| `GET /api/status` | 当前音源、事件数、判定参数（前端用它画阈值刻度） |
+| `GET /api/sources` | 可回放素材（自录 `data/raw` + 公开评测集 `data/eval_desed`） |
+| `POST /api/switch` | 切换音源 `{"mode":"mic"}` / `{"mode":"replay","file":"...","loop":true}` |
+| `GET /api/events` | 历史事件 |
+| `GET /audio/{id}` | 事件音频片段 |
+| `WS /ws` | 实时推送 `frame`（20 帧/秒）与 `event` |
 
-**实测**：浏览器等价客户端 3 秒收到 60 帧；页面加载 8,354 字节；`/audio/1` 返回 12,844 字节 wav；
-回放 `impact_02.wav` 循环 5 秒时，服务端稳定输出撞击事件（得分 0.64~0.96）。
+无浏览器环境可用 `python _tools\smoke_server.py --port 8000` 验证 REST 与事件产生。
 
-无浏览器环境可用 `python _tools\ws_probe.py 8000 60` 验证推送是否正常。
+### 阶段 5：评测
 
-## 三、阶段 1 的验收标准（做完这几条才算过）
+```powershell
+# 事件级 F1 / 段级 F1 / FA每小时（DCASE 口径，推荐）
+python tests\eval_events.py --backbone ced --sweep
 
-| # | 验收项 | 怎么验证 |
-|---|---|---|
-| 1 | 每类素材 ≥ 3 段，负样本 ≥ 3 段 | `python src/check_env.py` 全显示 `[OK]` |
-| 2 | 能看懂波形图 | 一眼指出"掉落声是尖峰 + 快速衰减" |
-| 3 | 能看懂梅尔谱 | 说出哭声（连续谐波条纹）和键盘声（宽而散）的区别 |
-| 4 | 4 张对比图 | `reports/figs/grid_{cry,quarrel,impact,machine}.png` |
-| 5 | 数据清单 | `data/processed/index.csv` 有每个窗口的行号、类别、时间、响度 |
-| 6 | 写出特征指纹表 | 把 `features.py` 打印的 6 个统计量抄进报告 |
+# 瓶颈诊断：模型能力 vs 边界误差（答辩用）
+python tests\oracle_ceiling.py --backbone ced
 
-**特别提醒**：`grid_*.png` 和 `index.csv` 这两个文件，是课程项目里最容易被忽略、但老师最认的"工作量证据"。哪怕最后模型效果一般，有这些也能拿不错的分数。
+# 骨干对比
+python _tools\eval_clip.py --repeats 300
+python _tools\robustness.py
 
----
+# 窗长实验
+python tests\window_study.py --backbone ced --limit 120
 
-## 四、两人分工（课程项目版）
-
-| | 甲（音频/数据线） | 乙（模型/系统线） |
-|---|---|---|
-| 阶段 0 | 拉上乙一起录素材（**必须两人一起**，争吵要两个人才能录） | 一起录 |
-| 阶段 1 | `features.py` 出图、写特征指纹表 | `slice_windows.py`、`index.csv`、数据统计 |
-| 阶段 2 | 收集/整理测试集，读 AudioSet 标签 | 跑预训练模型 `infer.py`、写映射表 |
-| 阶段 3 | 瞬态检测（掉落）、阈值调参 | 滑窗推理、自编码器异常检测 |
-| 阶段 4 | 前端页面 | FastAPI + WebSocket + 实时采集 |
-| 阶段 5 | 混淆矩阵、报告、PPT | 演示脚本、录屏 |
+# v1 的文件级评测（保留作对照）
+python tests\evaluate.py --dir data\eval_desed
+```
 
 ---
 
-## 五、常见报错排查
+## 设计上的关键决定（写报告可直接用）
 
-| 现象 | 原因 / 解决 |
-|---|---|
-| `OSError: [Errno -9996] Invalid input device` | 设备号不对：`python src/record.py list`，然后加 `--device N` |
-| `ModuleNotFoundError: No module named 'librosa'` | 忘了激活虚拟环境：`.\.venv\Scripts\Activate.ps1` |
-| 录音全是静音 | Windows 设置 → 隐私和安全性 → 麦克风 → 允许桌面应用访问 |
-| `soundfile` 报找不到 libsndfile | 用 `pip install soundfile` 重装；或先试 `pip install soundfile --upgrade` |
-| 图里中文变方块 | 系统缺微软雅黑；改 `features.py` 里的 `plt.rcParams["font.sans-serif"]` 为 `SimHei` |
-| `pip` 装 torch 很慢 | 用 CPU 源：`pip install torch --index-url https://download.pytorch.org/whl/cpu` |
-
----
-
-## 六、设计上的几个关键决定（写报告时可以直接用）
-
-1. **不从零训练模型**：用 AudioSet 预训练的 PANNs CNN14 当"耳朵"，我们只做**事件映射 + 时序判定**。省掉几周训练时间，效果反而更好。
-2. **"情绪"用事件代理**：哭声 → 痛苦/求助；争吵 → 冲突升级；撞击 → 意外；机器异响 → 设备异常。这是本项目对"情绪识别"的工程化定义，报告里要写清楚这个假设。
-3. **统一 16kHz 单声道**：所有预训练模型都兼容，且省算力。
-4. **"争吵"必须组合判定**：单靠 `Shouting` 标签会把电视剧、球赛一起报进来。阶段 3 会加：喊叫概率 + 音量突增 + 人声密度 + 交替轮次。
-5. **机器异常用无监督**：只拿"正常机器声"训一个 30 行的自编码器，重建误差超阈值就报警。零标注成本，是性价比最高的创新点。
+1. **不从零训练**：用 AudioSet 预训练骨干当"耳朵"，只做**事件映射 + 时序判定**。
+2. **"情绪"用事件代理**：哭声→痛苦/求助，争吵→冲突升级，撞击→意外，机器异响→设备异常。
+   这是本项目对"情绪识别"的工程化定义，报告里要写清这个假设。
+3. **统一 16kHz 单声道**：所有骨干兼容，省算力。CED 原生吃 16kHz；
+   PANNs 要 32kHz，每次推理多一次重采样（也是它更慢的原因之一）。
+4. **双路融合 + 模型"不表态"**：模型概率 < 0.05 视为不表态，直接采信信号处理规则。
+   撞击是瞬态，1 秒窗里模型概率常低于 0.01，而帧能量突增极可靠。
+5. **撞击必须逐峰检测**，不能按"连续命中"合并 —— 否则拍 18 下手只报 1 个事件。
 6. **必须录负样本**（`noise_*`）：键盘、空调、正常说话。不录的话演示时满屏误报。
 
 ---
 
-## 七、阶段 0/1 之后的路线（已确认）
+## 常见报错排查
 
-- 阶段 2：`infer.py` 用 PANNs CNN14 输出 Top-5 标签 → 映射成 4 类事件
-- 阶段 3：滑窗推理 + 时序平滑 + 组合规则 + 自编码器异常检测 → `events.json`
-- 阶段 4：`sounddevice` 实时流 + FastAPI WebSocket + 单页网页实时弹事件卡片
-- 阶段 5：混淆矩阵 / 召回率 / 每小时误报次数 + 演示脚本 + PPT
+| 现象 | 原因 / 解决 |
+|---|---|
+| `OSError: [Errno -9996] Invalid input device` | `python src\record.py list` 查设备号，加 `--device N` |
+| `ModuleNotFoundError: No module named 'librosa'` | 忘了激活虚拟环境 |
+| 录音全是静音 | Windows 设置 → 隐私和安全性 → 麦克风 → 允许桌面应用访问 |
+| `torch.load` 报 `unexpected EOF` | 权重下载被截断。跑 `python _tools\fetch_models.py` 会自动续传 |
+| `ImportError: cannot import name 'MODEL_SR'` | 用了旧的 `config.py`，拉最新代码 |
+| `sed_eval` 报 `pkg_resources` 弃用警告 | 正常，`setuptools<81` 已钉住 |
+| 图里中文变方块 | 系统缺微软雅黑；改 `features.py` 里的 `plt.rcParams` |
+| 网页下拉框是空的 | 没数据。跑 `python _tools\fetch_desed.py` |
+| 探针没生效（输出 `[fusion]` / `[dsp]`） | 先跑 `_tools\train_classifier.py --train --desed --backbone ced` |
+
+---
+
+## 参考
+
+- CED: Consistent Ensemble Distillation for Audio Tagging, ICASSP 2024 — [arXiv:2308.11957](https://arxiv.org/abs/2308.11957)
+- PANNs: Large-Scale Pretrained Audio Neural Networks, TASLP 2020 — [arXiv:1912.10211](https://arxiv.org/abs/1912.10211)
+- PSDS: A Framework for the Robust Evaluation of Sound Event Detection, ICASSP 2020 — [arXiv:1910.08440](https://arxiv.org/abs/1910.08440)
+- DESED — [Inria 项目页](https://project.inria.fr/desed/)
+- DCASE 2024 Task 4 baseline — [DESED_task](https://github.com/DCASE-REPO/DESED_task)
+- sed_eval — [TUT-ARG/sed_eval](https://github.com/TUT-ARG/sed_eval)

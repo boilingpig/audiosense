@@ -1,0 +1,292 @@
+{
+  "n_clips": 200,
+  "candidates": {
+    "玻璃破碎|Shatter|Dishes": {
+      "ap_headA_buggy": 0.473,
+      "ap_headB_layernorm": 0.472,
+      "auc_headB": 0.769,
+      "mean_pos_B": 0.0002,
+      "mean_neg_B": 0.0001
+    },
+    "玻璃破碎(Glass)|Glass|Dishes": {
+      "ap_headA_buggy": 0.546,
+      "ap_headB_layernorm": 0.552,
+      "auc_headB": 0.816,
+      "mean_pos_B": 0.0442,
+      "mean_neg_B": 0.0018
+    },
+    "砸碎|Smash|Dishes": {
+      "ap_headA_buggy": 0.344,
+      "ap_headB_layernorm": 0.353,
+      "auc_headB": 0.599,
+      "mean_pos_B": 0.0002,
+      "mean_neg_B": 0.0001
+    },
+    "金属碰撞|Clang|Dishes": {
+      "ap_headA_buggy": 0.249,
+      "ap_headB_layernorm": 0.252,
+      "auc_headB": 0.637,
+      "mean_pos_B": 0.0012,
+      "mean_neg_B": 0.0026
+    },
+    "哗啦/餐具倾倒|Clatter|Dishes": {
+      "ap_headA_buggy": 0.278,
+      "ap_headB_layernorm": 0.297,
+      "auc_headB": 0.656,
+      "mean_pos_B": 0.0168,
+      "mean_neg_B": 0.01
+    },
+    "敲门|Knock|Dishes": {
+      "ap_headA_buggy": 0.624,
+      "ap_headB_layernorm": 0.626,
+      "auc_headB": 0.87,
+      "mean_pos_B": 0.0524,
+      "mean_neg_B": 0.0037
+    },
+    "闷响/重物落地|Thump|Dishes": {
+      "ap_headA_buggy": 0.501,
+      "ap_headB_layernorm": 0.501,
+      "auc_headB": 0.807,
+      "mean_pos_B": 0.0052,
+      "mean_neg_B": 0.0013
+    },
+    "砰|Bang|Dishes": {
+      "ap_headA_buggy": 0.351,
+      "ap_headB_layernorm": 0.354,
+      "auc_headB": 0.707,
+      "mean_pos_B": 0.0049,
+      "mean_neg_B": 0.001
+    },
+    "摔门|Slam|Dishes": {
+      "ap_headA_buggy": 0.332,
+      "ap_headB_layernorm": 0.315,
+      "auc_headB": 0.583,
+      "mean_pos_B": 0.0073,
+      "mean_neg_B": 0.0029
+    },
+    "开门/关门|Door|Dishes": {
+      "ap_headA_buggy": 0.414,
+      "ap_headB_layernorm": 0.402,
+      "auc_headB": 0.698,
+      "mean_pos_B": 0.0131,
+      "mean_neg_B": 0.0023
+    },
+    "门铃|Doorbell|Alarm_bell_ringing": {
+      "ap_headA_buggy": 0.462,
+      "ap_headB_layernorm": 0.465,
+      "auc_headB": 0.684,
+      "mean_pos_B": 0.0067,
+      "mean_neg_B": 0.0001
+    },
+    "烟雾报警器|Smoke detector|Alarm_bell_ringing": {
+      "ap_headA_buggy": 0.644,
+      "ap_headB_layernorm": 0.648,
+      "auc_headB": 0.893,
+      "mean_pos_B": 0.1163,
+      "mean_neg_B": 0.0008
+    },
+    "火警|Fire alarm|Alarm_bell_ringing": {
+      "ap_headA_buggy": 0.543,
+      "ap_headB_layernorm": 0.538,
+      "auc_headB": 0.893,
+      "mean_pos_B": 0.1931,
+      "mean_neg_B": 0.012
+    },
+    "警报|Alarm|Alarm_bell_ringing": {
+      "ap_headA_buggy": 0.631,
+      "ap_headB_layernorm": 0.622,
+      "auc_headB": 0.912,
+      "mean_pos_B": 0.0957,
+      "mean_neg_B": 0.0036
+    },
+    "警笛|Siren|Alarm_bell_ringing": {
+      "ap_headA_buggy": 0.133,
+      "ap_headB_layernorm": 0.134,
+      "auc_headB": 0.651,
+      "mean_pos_B": 0.0347,
+      "mean_neg_B": 0.0182
+    },
+    "蜂鸣器|Buzzer|Alarm_bell_ringing": {
+      "ap_headA_buggy": 0.29,
+      "ap_headB_layernorm": 0.254,
+      "auc_headB": 0.807,
+      "mean_pos_B": 0.0845,
+      "mean_neg_B": 0.0244
+    },
+    "婴儿哭|Baby cry|Speech": {
+      "ap_headA_buggy": 0.551,
+      "ap_headB_layernorm": 0.54,
+      "auc_headB": 0.65,
+      "mean_pos_B": 0.0103,
+      "mean_neg_B": 0.0057
+    },
+    "哭泣|Crying|Speech": {
+      "ap_headA_buggy": 0.562,
+      "ap_headB_layernorm": 0.547,
+      "auc_headB": 0.629,
+      "mean_pos_B": 0.0012,
+      "mean_neg_B": 0.0006
+    },
+    "狗吠|Bark|Dog": {
+      "ap_headA_buggy": 0.998,
+      "ap_headB_layernorm": 0.998,
+      "auc_headB": 1.0,
+      "mean_pos_B": 0.3661,
+      "mean_neg_B": 0.0007
+    },
+    "嚎叫|Howl|Dog": {
+      "ap_headA_buggy": 0.761,
+      "ap_headB_layernorm": 0.765,
+      "auc_headB": 0.969,
+      "mean_pos_B": 0.029,
+      "mean_neg_B": 0.0014
+    },
+    "低吼|Growling|Dog": {
+      "ap_headA_buggy": 0.829,
+      "ap_headB_layernorm": 0.828,
+      "auc_headB": 0.979,
+      "mean_pos_B": 0.0314,
+      "mean_neg_B": 0.0022
+    },
+    "猫叫|Meow|Cat": {
+      "ap_headA_buggy": 0.895,
+      "ap_headB_layernorm": 0.899,
+      "auc_headB": 0.988,
+      "mean_pos_B": 0.5657,
+      "mean_neg_B": 0.0162
+    },
+    "流水|Stream|Running_water": {
+      "ap_headA_buggy": 0.648,
+      "ap_headB_layernorm": 0.646,
+      "auc_headB": 0.912,
+      "mean_pos_B": 0.0867,
+      "mean_neg_B": 0.0054
+    },
+    "水龙头|Water tap|Running_water": {
+      "ap_headA_buggy": 0.685,
+      "ap_headB_layernorm": 0.689,
+      "auc_headB": 0.93,
+      "mean_pos_B": 0.1903,
+      "mean_neg_B": 0.0114
+    },
+    "滴水|Drip|Running_water": {
+      "ap_headA_buggy": 0.684,
+      "ap_headB_layernorm": 0.692,
+      "auc_headB": 0.896,
+      "mean_pos_B": 0.0564,
+      "mean_neg_B": 0.0031
+    },
+    "倒水|Pour|Running_water": {
+      "ap_headA_buggy": 0.737,
+      "ap_headB_layernorm": 0.74,
+      "auc_headB": 0.943,
+      "mean_pos_B": 0.1133,
+      "mean_neg_B": 0.003
+    },
+    "脚步声|Walk|Speech": {
+      "ap_headA_buggy": 0.604,
+      "ap_headB_layernorm": 0.604,
+      "auc_headB": 0.673,
+      "mean_pos_B": 0.0016,
+      "mean_neg_B": 0.0006
+    },
+    "跑步|Run|Speech": {
+      "ap_headA_buggy": 0.742,
+      "ap_headB_layernorm": 0.735,
+      "auc_headB": 0.781,
+      "mean_pos_B": 0.005,
+      "mean_neg_B": 0.001
+    },
+    "拖步|Shuffle|Speech": {
+      "ap_headA_buggy": 0.684,
+      "ap_headB_layernorm": 0.683,
+      "auc_headB": 0.753,
+      "mean_pos_B": 0.0066,
+      "mean_neg_B": 0.0016
+    },
+    "对话|Conversation|Speech": {
+      "ap_headA_buggy": 0.953,
+      "ap_headB_layernorm": 0.947,
+      "auc_headB": 0.939,
+      "mean_pos_B": 0.0244,
+      "mean_neg_B": 0.0001
+    },
+    "嘈杂人声|Chatter|Speech": {
+      "ap_headA_buggy": 0.514,
+      "ap_headB_layernorm": 0.505,
+      "auc_headB": 0.527,
+      "mean_pos_B": 0.0001,
+      "mean_neg_B": 0.0001
+    },
+    "人群嗡鸣|Hubbub|Speech": {
+      "ap_headA_buggy": 0.472,
+      "ap_headB_layernorm": 0.458,
+      "auc_headB": 0.505,
+      "mean_pos_B": 0.0001,
+      "mean_neg_B": 0.0002
+    },
+    "喊叫|Shout|Speech": {
+      "ap_headA_buggy": 0.539,
+      "ap_headB_layernorm": 0.514,
+      "auc_headB": 0.562,
+      "mean_pos_B": 0.0007,
+      "mean_neg_B": 0.0
+    },
+    "尖叫|Screaming|Speech": {
+      "ap_headA_buggy": 0.435,
+      "ap_headB_layernorm": 0.429,
+      "auc_headB": 0.501,
+      "mean_pos_B": 0.0024,
+      "mean_neg_B": 0.0101
+    },
+    "尖叫/孩子喊叫|Children shouting|Speech": {
+      "ap_headA_buggy": 0.494,
+      "ap_headB_layernorm": 0.456,
+      "auc_headB": 0.536,
+      "mean_pos_B": 0.0001,
+      "mean_neg_B": 0.0001
+    },
+    "打字|Typing|Speech": {
+      "ap_headA_buggy": 0.438,
+      "ap_headB_layernorm": 0.438,
+      "auc_headB": 0.521,
+      "mean_pos_B": 0.0069,
+      "mean_neg_B": 0.0147
+    },
+    "切菜|Chopping (food)|Frying": {
+      "ap_headA_buggy": 0.163,
+      "ap_headB_layernorm": 0.164,
+      "auc_headB": 0.658,
+      "mean_pos_B": 0.0018,
+      "mean_neg_B": 0.0049
+    },
+    "洗衣机/嗡鸣|Hum|Vacuum_cleaner": {
+      "ap_headA_buggy": 0.215,
+      "ap_headB_layernorm": 0.214,
+      "auc_headB": 0.616,
+      "mean_pos_B": 0.0392,
+      "mean_neg_B": 0.0288
+    },
+    "风扇|Mechanical fan|Vacuum_cleaner": {
+      "ap_headA_buggy": 0.543,
+      "ap_headB_layernorm": 0.544,
+      "auc_headB": 0.818,
+      "mean_pos_B": 0.0399,
+      "mean_neg_B": 0.0044
+    },
+    "电视|Television|Speech": {
+      "ap_headA_buggy": 0.791,
+      "ap_headB_layernorm": 0.769,
+      "auc_headB": 0.773,
+      "mean_pos_B": 0.0308,
+      "mean_neg_B": 0.0115
+    },
+    "音乐|Music|Speech": {
+      "ap_headA_buggy": 0.586,
+      "ap_headB_layernorm": 0.575,
+      "auc_headB": 0.677,
+      "mean_pos_B": 0.2652,
+      "mean_neg_B": 0.172
+    }
+  }
+}

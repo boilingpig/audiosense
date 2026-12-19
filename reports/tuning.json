@@ -1,0 +1,100 @@
+{
+  "smooth_windows": 3,
+  "params": {
+    "cry": {
+      "threshold": 0.7,
+      "min_duration": 1.5,
+      "min_rms_db": -50.0
+    },
+    "quarrel": {
+      "threshold": 0.75,
+      "min_duration": 1.0,
+      "min_rms_db": -45.0
+    },
+    "impact": {
+      "threshold": 0.35,
+      "peak_gate": -45.0,
+      "min_transient": 15.0,
+      "min_gap": 0.25
+    },
+    "machine": {
+      "threshold": 0.45,
+      "min_duration": 1.5
+    },
+    "glass": {
+      "threshold": 0.7,
+      "peak_gate": -42.0,
+      "min_transient": 12.0,
+      "min_gap": 0.7
+    },
+    "alarm": {
+      "threshold": 0.6,
+      "min_duration": 0.5,
+      "min_rms_db": -55.0
+    },
+    "knock": {
+      "threshold": 0.7,
+      "peak_gate": -40.0,
+      "min_transient": 10.0,
+      "min_gap": 1.0
+    },
+    "water": {
+      "threshold": 0.55,
+      "min_duration": 2.0,
+      "min_rms_db": -50.0
+    }
+  },
+  "objective": 0.8548387096774195,
+  "detail": {
+    "tp": 87,
+    "fp": 6,
+    "fn": 37,
+    "precision": 0.9355,
+    "recall": 0.7016,
+    "f1": 0.8018,
+    "false_file_rate": 0.0,
+    "total_events": 93,
+    "per_class": {
+      "machine": [
+        15,
+        1,
+        5
+      ],
+      "impact": [
+        7,
+        1,
+        14
+      ],
+      "alarm": [
+        13,
+        1,
+        7
+      ],
+      "water": [
+        16,
+        1,
+        4
+      ],
+      "knock": [
+        6,
+        2,
+        2
+      ],
+      "cry": [
+        8,
+        0,
+        0
+      ],
+      "glass": [
+        3,
+        0,
+        6
+      ],
+      "quarrel": [
+        19,
+        0,
+        2
+      ]
+    }
+  }
+}

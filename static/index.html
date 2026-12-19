@@ -3,235 +3,1139 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>环境音频智能情绪识别系统 · 实时监测</title>
+<title>环境声音监测</title>
 <style>
+  /* ============================================================
+     简洁 · 圆润
+     浅色留白为主，大圆角，柔和的层次。数据靠字体层级区分，
+     不靠边框和阴影堆叠。
+     ============================================================ */
+
   :root {
-    --bg: #0f172a; --panel: #1a2438; --line: #2b3a55; --text: #e8eef8;
-    --muted: #8ba0bd; --cry: #3b82f6; --quarrel: #f59e0b;
-    --impact: #ef4444; --machine: #a855f7; --ok: #22c55e;
+    --bg:        #f6f7f9;
+    --surface:   #ffffff;
+    --surface-2: #f1f3f6;
+    --line:      #e8ebef;
+    --text:      #1c2126;
+    --text-2:    #5b6570;
+    --text-3:    #949ca6;
+
+    --cry:     #3d7ee8;
+    --quarrel: #e0912d;
+    --impact:  #e2544a;
+    --machine: #8b6ad4;
+    --ok:      #35a76b;
+
+    --r-lg: 22px;
+    --r-md: 14px;
+    --r-sm: 10px;
+
+    --shadow-sm: 0 1px 2px rgba(28,33,38,.04);
+    --shadow-md: 0 4px 16px rgba(28,33,38,.055);
+    --shadow-lg: 0 10px 34px rgba(28,33,38,.08);
+
+    --sans: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei",
+            system-ui, sans-serif;
+    --mono: "SF Mono", "Cascadia Mono", ui-monospace, Consolas, monospace;
   }
+
   * { box-sizing: border-box; }
+
   body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font: 14px/1.6 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.6 var(--sans);
+    -webkit-font-smoothing: antialiased;
   }
-  header {
-    display: flex; align-items: center; gap: 14px;
-    padding: 12px 20px; border-bottom: 1px solid var(--line); background: #131c2e;
-  }
-  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; }
-  .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-  .dot.off { background: var(--impact); }
-  .tag { color: var(--muted); font-size: 12px; }
 
-  .toolbar {
-    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    padding: 10px 20px; background: #16203300; border-bottom: 1px solid var(--line);
-    background: #121a2a;
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 26px 22px 60px;
   }
-  .toolbar .group { display: flex; align-items: center; gap: 6px; }
-  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+
+  /* ---------------------------------------------- 顶栏 */
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -.01em;
+  }
+  .brand p {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--text-3);
+  }
+  .top-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 13px;
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    font-size: 12.5px;
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .pip {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--text-3);
+    flex: none;
+  }
+  .pip.on   { background: var(--ok); box-shadow: 0 0 0 3px rgba(53,167,107,.14); }
+  .pip.off  { background: var(--impact); }
+  .pip.wait { background: var(--quarrel); }
+
+  /* ---------------------------------------------- 控制卡 */
+  .panel {
+    background: var(--surface);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-md);
+  }
+
+  .control-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+  }
+
+  .seg {
+    display: inline-flex;
+    padding: 4px;
+    background: var(--surface-2);
+    border-radius: var(--r-md);
+  }
   .seg button {
-    background: transparent; color: var(--muted); border: 0; padding: 6px 14px;
-    cursor: pointer; font-size: 13px;
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--text-2);
+    font: inherit;
+    font-size: 13.5px;
+    padding: 7px 18px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
   }
-  .seg button.active { background: #2b6cb0; color: #fff; font-weight: 600; }
-  .seg button:hover:not(.active) { background: #1e2a41; color: var(--text); }
-  select, input[type="checkbox"] + label { color: var(--text); }
+  .seg button[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: var(--shadow-sm);
+  }
+  .seg button:hover:not([aria-pressed="true"]) { color: var(--text); }
+
   select {
-    background: #0d1524; color: var(--text); border: 1px solid var(--line);
-    border-radius: 8px; padding: 6px 8px; font-size: 13px; max-width: 260px;
+    appearance: none;
+    height: 40px;
+    min-width: 0;
+    max-width: min(48vw, 320px);
+    padding: 0 34px 0 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 13.5px;
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%23949ca6' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 13px center;
   }
-  label.chk { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; cursor: pointer; }
-  .hint { color: #fbbf24; font-size: 12px; }
+  select:hover { border-color: #d7dce2; }
 
-  main { display: grid; grid-template-columns: 360px 1fr; gap: 16px; padding: 16px; }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
-  .panel h2 { font-size: 13px; color: var(--muted); margin: 0 0 12px; font-weight: 600; letter-spacing: .5px; }
-
-  .level-wrap { margin-bottom: 18px; }
-  .level-bar { height: 26px; background: #0d1524; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
-  .level-fill { height: 100%; width: 0%; transition: width .12s linear;
-    background: linear-gradient(90deg, #22c55e, #eab308 60%, #ef4444); }
-  .level-num { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
-
-  .score { margin-bottom: 12px; }
-  .score-top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
-  .score-bar { height: 10px; background: #0d1524; border-radius: 5px; overflow: hidden; }
-  .score-fill { height: 100%; width: 0%; transition: width .18s ease-out; }
-
-  .events { max-height: calc(100vh - 260px); overflow-y: auto; }
-  .evt {
-    display: grid; grid-template-columns: 62px 1fr auto; gap: 12px; align-items: center;
-    padding: 10px 12px; margin-bottom: 8px; border-radius: 10px;
-    border-left: 4px solid var(--line); background: #162033;
-    animation: pop .25s ease-out;
+  .check {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13.5px;
+    color: var(--text-2);
+    cursor: pointer;
+    user-select: none;
+    height: 40px;
+    padding: 0 6px;
   }
-  @keyframes pop { from { transform: translateY(-6px); opacity: 0 } to { transform: none; opacity: 1 } }
-  .evt .time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; }
-  .evt .name { font-weight: 600; }
-  .evt .meta { color: var(--muted); font-size: 12px; }
-  .evt button {
-    background: #22304a; color: var(--text); border: 1px solid var(--line);
-    border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 12px;
+  .check input {
+    width: 16px; height: 16px;
+    accent-color: var(--cry);
+    cursor: pointer;
   }
-  .evt button:hover { background: #2c3d5c; }
-  .empty { color: var(--muted); text-align: center; padding: 40px 0; font-size: 13px; }
-  .timeline { display: flex; gap: 2px; height: 8px; margin-top: 10px; }
-  .timeline i { flex: 1; background: #0d1524; border-radius: 2px; }
-  footer { padding: 8px 20px 20px; color: var(--muted); font-size: 12px; }
+
+  .spacer { margin-left: auto; }
+  .hint {
+    font-size: 12.5px;
+    color: var(--text-3);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .hint .warn { color: var(--impact); }
+
+  .tag {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 550;
+    letter-spacing: .01em;
+    background: var(--surface-2);
+    color: var(--text-2);
+  }
+  .tag.clf    { background: rgba(53,167,107,.1);  color: #2b8a57; }
+  .tag.fusion { background: rgba(224,145,45,.12); color: #bf7a20; }
+  .tag.dsp    { background: rgba(226,84,74,.1);   color: #c3453c; }
+
+  /* ---------------------------------------------- 主网格 */
+  .grid {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  .card {
+    background: var(--surface);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-md);
+    padding: 18px 20px 20px;
+  }
+  .card-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .card-head h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 620;
+    letter-spacing: -.005em;
+  }
+  .card-head .meta {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  /* ---------------------------------------------- 波形 */
+  .wave-box {
+    position: relative;
+    height: 168px;
+    border-radius: var(--r-md);
+    background: linear-gradient(180deg, #fbfcfd, #f3f5f8);
+    overflow: hidden;
+  }
+  .wave-box canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .wave-foot {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 9px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-3);
+  }
+
+  /* ---------------------------------------------- 得分 */
+  .meter-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 18px;
+  }
+  @media (max-width: 1120px) {
+    .meter-list { grid-template-columns: 1fr; gap: 13px; }
+  }
+  .meter { display: block; min-width: 0; }
+  .meter-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 7px;
+  }
+  .meter-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    color: var(--text-2);
+  }
+  .dot {
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    flex: none;
+  }
+  .meter-val {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-3);
+    transition: color .15s ease;
+  }
+  .track {
+    position: relative;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .fillbar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 0%;
+    border-radius: 999px;
+    transition: width .18s cubic-bezier(.4,0,.2,1);
+  }
+  .meter.hot .meter-name { color: var(--text); font-weight: 600; }
+  .meter.hot .meter-val  { color: var(--text); font-weight: 600; }
+
+  .meter-note {
+    margin: 16px 0 0;
+    font-size: 12px;
+    color: var(--text-3);
+    line-height: 1.7;
+  }
+
+  /* ---------------------------------------------- 事件列表 */
+  .log {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    max-height: 400px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .log::-webkit-scrollbar { width: 6px; }
+  .log::-webkit-scrollbar-thumb {
+    background: #dfe3e8;
+    border-radius: 999px;
+  }
+
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 13px 14px;
+    border-radius: var(--r-md);
+    background: var(--surface-2);
+    transition: background .15s ease;
+  }
+  .item:hover { background: #eceff3; }
+
+  .badge {
+    width: 38px; height: 38px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    font-size: 15px;
+  }
+  .item-main { min-width: 0; flex: 1; }
+  .item-name {
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .item-sub {
+    margin-top: 2px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .lvl {
+    font-size: 11px;
+    font-weight: 550;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.75);
+  }
+  .play {
+    appearance: none;
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    border: 0;
+    background: var(--surface);
+    color: var(--text-2);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    flex: none;
+    box-shadow: var(--shadow-sm);
+    transition: transform .12s ease, color .12s ease;
+  }
+  .play:hover { transform: scale(1.06); color: var(--text); }
+  .play:disabled { opacity: .4; cursor: default; transform: none; }
+
+  .empty {
+    padding: 46px 12px;
+    text-align: center;
+    color: var(--text-3);
+    font-size: 13.5px;
+    line-height: 1.9;
+  }
+  .empty b { color: var(--text-2); font-weight: 600; }
+
+  .counts {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+    margin-bottom: 13px;
+  }
+  .count {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .count b {
+    font-family: var(--mono);
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: none; }
+  }
+  .item.new { animation: rise .28s cubic-bezier(.2,.8,.2,1); }
+
+  /* ---------------------------------------------- 历史统计 */
+  .stats-body {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 22px;
+  }
+  @media (max-width: 860px) {
+    .stats-body { grid-template-columns: 1fr; gap: 18px; }
+  }
+  .stat-label {
+    font-size: 12px;
+    color: var(--text-3);
+    margin-bottom: 11px;
+  }
+  .hourbars {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 74px;
+  }
+  .hourbar {
+    flex: 1;
+    min-width: 0;
+    border-radius: 4px 4px 2px 2px;
+    background: linear-gradient(180deg, #cfe0f7, #a9c8ef);
+    transition: height .3s ease;
+    position: relative;
+  }
+  .hourbar.has {
+    background: linear-gradient(180deg, #6da3e8, #3d7ee8);
+  }
+  .hourbar[data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--text);
+    color: #fff;
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    white-space: nowrap;
+    z-index: 5;
+  }
+  .hourlabels {
+    display: flex;
+    gap: 3px;
+    margin-top: 6px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    color: var(--text-3);
+  }
+  .hourlabels span {
+    flex: 1;
+    text-align: center;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .typelist { display: flex; flex-direction: column; gap: 9px; }
+  .typerow {
+    display: grid;
+    grid-template-columns: 74px 1fr 36px;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    color: var(--text-2);
+  }
+  .typerow .tbar {
+    height: 7px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .typerow .tfill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width .3s ease;
+  }
+  .typerow .tnum {
+    font-family: var(--mono);
+    font-size: 12px;
+    text-align: right;
+    color: var(--text);
+    font-weight: 600;
+  }
+  .typerow.zero { opacity: .42; }
+
+  /* ---------------------------------------------- 页脚 */
+  .foot {
+    margin-top: 26px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-3);
+    line-height: 1.9;
+  }
+  .foot code {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    background: var(--surface);
+    padding: 1px 6px;
+    border-radius: 6px;
+  }
+
+  /* ---------------------------------------------- 可访问性 */
+  :focus-visible {
+    outline: 2px solid var(--cry);
+    outline-offset: 2px;
+  }
+  .vh {
+    position: absolute; width: 1px; height: 1px;
+    margin: -1px; padding: 0; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      transition-duration: .001ms !important;
+    }
+  }
+
+  /* ---------------------------------------------- 响应式 */
+  @media (max-width: 940px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 620px) {
+    .wrap { padding: 18px 14px 40px; }
+    .top { margin-bottom: 16px; }
+    .brand h1 { font-size: 17px; }
+    .top-right { margin-left: 0; width: 100%; }
+    .control-bar { padding: 12px; gap: 10px; }
+    .seg { width: 100%; }
+    .seg button { flex: 1; }
+    select { max-width: none; width: 100%; }
+    .spacer { display: none; }
+    .hint { width: 100%; }
+    .card { padding: 15px 15px 17px; border-radius: 18px; }
+    .wave-box { height: 140px; }
+    .log { max-height: none; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <span class="dot off" id="dot"></span>
-  <h1>环境音频智能情绪识别系统</h1>
-  <span class="tag" id="mode">连接中…</span>
-  <span class="tag" style="margin-left:auto" id="clock"></span>
-</header>
+<div class="wrap">
 
-<div class="toolbar">
-  <div class="group">
-    <span class="tag">音源</span>
-    <div class="seg">
-      <button id="btnMic" onclick="switchMode('mic')">麦克风</button>
-      <button id="btnReplay" onclick="switchMode('replay')">回放文件</button>
+  <div class="top">
+    <div class="brand">
+      <h1>环境声音监测</h1>
+      <p>实时识别 8 类环境声音事件</p>
+    </div>
+    <div class="top-right">
+      <span class="pill"><span class="pip wait" id="pip"></span><span id="connText">连接中</span></span>
+      <span class="pill" id="clock">--:--</span>
     </div>
   </div>
-  <div class="group">
-    <select id="src" title="选择要回放的素材"></select>
-    <label class="chk"><input type="checkbox" id="loop" checked /> 循环</label>
+
+  <div class="panel control-bar">
+    <div class="seg" role="group" aria-label="音源">
+      <button type="button" id="btnMic" aria-pressed="false">麦克风</button>
+      <button type="button" id="btnReplay" aria-pressed="false">回放文件</button>
+    </div>
+
+    <label class="vh" for="src">选择素材</label>
+    <select id="src"></select>
+
+    <label class="check" for="loop">
+      <input type="checkbox" id="loop" checked />
+      循环
+    </label>
+
+    <span class="spacer"></span>
+
+    <span class="hint">
+      <span id="srcHint">未开始</span>
+      <span class="warn" id="micWarn" hidden>麦克风无信号</span>
+    </span>
   </div>
-  <div class="group">
-    <span id="srcHint" class="tag"></span>
+
+  <div class="grid">
+
+    <section class="card">
+      <div class="card-head">
+        <h2>声压</h2>
+        <span class="meta" id="elapsed">0.0 s</span>
+      </div>
+      <div class="wave-box">
+        <canvas id="wave" role="img" aria-label="最近六十秒的声压曲线"></canvas>
+      </div>
+      <div class="wave-foot">
+        <span>-60 秒</span>
+        <span id="dbRange">—</span>
+        <span>现在</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>当前得分</h2>
+        <span class="meta" id="meterNote">静默</span>
+      </div>
+      <div class="meter-list" id="meters"></div>
+      <p class="meter-note">
+        每 0.5 秒更新一次。<span id="backend"></span>
+      </p>
+    </section>
+
+    <section class="card" style="grid-column: 1 / -1;">
+      <div class="card-head">
+        <h2>事件记录</h2>
+        <span class="meta" id="evtTotal">0 条</span>
+      </div>
+      <div class="counts" id="counts"></div>
+      <div class="log" id="log">
+        <div class="empty" id="empty">
+          还没有事件<br />
+          选一段<b>回放文件</b>，或对着麦克风<b>拍一下手</b>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" style="grid-column: 1 / -1;" id="statsCard" hidden>
+      <div class="card-head">
+        <h2>历史统计</h2>
+        <span class="meta" id="statsMeta">最近 24 小时</span>
+      </div>
+      <div class="stats-body">
+        <div class="stat-block">
+          <div class="stat-label">按小时分布</div>
+          <div class="hourbars" id="hourbars"></div>
+        </div>
+        <div class="stat-block">
+          <div class="stat-label">按类型累计</div>
+          <div class="typelist" id="typelist"></div>
+        </div>
+      </div>
+      <p class="meter-note" style="margin-top:14px">
+        数据来自本地归档 <span class="tag">data/events_archive.jsonl</span>，服务重启后仍在。
+      </p>
+    </section>
+
   </div>
-  <span class="hint" id="micWarn" style="display:none">
-    麦克风 5 秒没有信号，请检查系统输入音量 / 隐私开关
-  </span>
+
+  <p class="foot">
+    滑窗 <code>1s / 0.5s</code> · 骨干识别 + 信号处理融合 · 时序平滑 → 阈值 → 互斥抑制
+    <br />
+    <span id="modelLine"></span>
+  </p>
+
 </div>
 
-<main>
-  <section class="panel">
-    <h2>实时电平</h2>
-    <div class="level-wrap">
-      <div class="level-bar"><div class="level-fill" id="levelFill"></div></div>
-      <div class="level-num"><span id="levelDb">-∞ dBFS</span><span id="elapsed">0.0 s</span></div>
-    </div>
-
-    <h2>四类事件实时得分</h2>
-    <div id="scores"></div>
-
-    <h2>最近 60 秒</h2>
-    <div class="timeline" id="timeline"></div>
-  </section>
-
-  <section class="panel">
-    <h2>事件告警（点击可回放）</h2>
-    <div class="events" id="events">
-      <div class="empty">等待事件…（拍一下手 / 说句话试试）</div>
-    </div>
-  </section>
-</main>
-
-<footer>
-  判定链：滑窗 1s/步长 0.5s → PANNs CNN14 + 信号处理融合 → 时序平滑 → 阈值+冷却 → 互斥抑制。
-  类型：哭泣（蓝）/ 争吵（橙）/ 撞击（红）/ 机器异响（紫）。
-</footer>
-
 <script>
+"use strict";
+
+/* ================================================================
+   配置
+   ================================================================ */
 const TYPES = {
-  cry:     { name: "哭泣",     color: "#3b82f6" },
-  quarrel: { name: "争吵",     color: "#f59e0b" },
-  impact:  { name: "撞击/掉落", color: "#ef4444" },
-  machine: { name: "机器异响", color: "#a855f7" },
+  cry:     { name: "哭泣",     color: "#3d7ee8", tint: "rgba(61,126,232,.12)",  icon: "哭", thr: 0.28 },
+  quarrel: { name: "激烈人声", color: "#e0912d", tint: "rgba(224,145,45,.12)",  icon: "激", thr: 0.92 },
+  impact:  { name: "撞击掉落", color: "#e2544a", tint: "rgba(226,84,74,.12)",   icon: "撞", thr: 0.30 },
+  machine: { name: "机器异响", color: "#8b6ad4", tint: "rgba(139,106,212,.12)", icon: "机", thr: 0.35 },
+  glass:   { name: "玻璃破碎", color: "#d4488f", tint: "rgba(212,72,143,.12)",  icon: "碎", thr: 0.30 },
+  alarm:   { name: "警报声",   color: "#c9432e", tint: "rgba(201,67,46,.12)",   icon: "警", thr: 0.35 },
+  knock:   { name: "敲门",     color: "#3f9d8a", tint: "rgba(63,157,138,.12)",  icon: "敲", thr: 0.28 },
+  water:   { name: "水声漏水", color: "#3b93c4", tint: "rgba(59,147,196,.12)",  icon: "水", thr: 0.32 },
 };
-const LEVEL = { info: "提示", warning: "警告", critical: "紧急" };
+const KEYS = Object.keys(TYPES);
+const LEVEL_CN = { info: "提示", warning: "警告", critical: "紧急" };
+const LEVEL_COLOR = {
+  info:     ["rgba(61,126,232,.14)",  "#2f63b8"],
+  warning:  ["rgba(224,145,45,.16)",  "#b5741a"],
+  critical: ["rgba(226,84,74,.15)",   "#c3453c"],
+};
+
+const WINDOW_SEC = 60;
+const MAX_POINTS = Math.ceil(WINDOW_SEC * 20 * 1.5);
+
 const $ = (id) => document.getElementById(id);
+const state = {
+  history: [],      // [{t, db, scores}]
+  events: [],
+  thresholds: {},
+  kind: null,
+  backend: null,
+  silent: 0,
+  modeText: "",     // 识别模式描述（来自 /api/status）
+  vadOn: null,      // 语音过滤是否启用
+  micInfo: null,    // 麦克风设备信息 {index,name,probe_db}
+};
 
-// 得分条
-const scoreEls = {};
-for (const [key, cfg] of Object.entries(TYPES)) {
-  const wrap = document.createElement("div");
-  wrap.className = "score";
-  wrap.innerHTML = `
-    <div class="score-top"><span>${cfg.name}</span><span id="sv-${key}">0.00</span></div>
-    <div class="score-bar"><div class="score-fill" id="sf-${key}"
-         style="background:${cfg.color}"></div></div>`;
-  $("scores").appendChild(wrap);
-  scoreEls[key] = { fill: null, val: null };
-}
-for (const key of Object.keys(TYPES)) {
-  scoreEls[key].fill = $("sf-" + key);
-  scoreEls[key].val  = $("sv-" + key);
-}
-
-// 时间线
-const TICKS = 60;
-for (let i = 0; i < TICKS; i++) $("timeline").appendChild(document.createElement("i"));
-
-let currentKind = null;
-let silentFrames = 0;
-
-function setKindUI(kind, file) {
-  currentKind = kind;
-  $("btnMic").classList.toggle("active", kind === "mic");
-  $("btnReplay").classList.toggle("active", kind === "replay");
-  $("srcHint").textContent = kind === "replay" ? `正在回放：${file || "-"}`
-                          : kind === "mic" ? "正在监听麦克风" : "已停止";
-  $("micWarn").style.display = "none";
-  silentFrames = 0;
-}
-
-function clearEvents() {
-  $("events").innerHTML = '<div class="empty">等待事件…（拍一下手 / 说句话试试）</div>';
+/* 统一渲染页脚的模式行：把 VAD 状态拼在后面。
+   必须在 /api/status 和 WebSocket hello 两处都调用——
+   否则后到的 hello 会把 VAD 后缀覆盖掉（踩过这个坑）。 */
+function renderModelLine() {
+  const el = $("modelLine");
+  if (!el) return;
+  let txt = state.modeText || "";
+  if (state.vadOn !== null && state.vadOn !== undefined) {
+    txt += (txt ? " · " : "") + (state.vadOn ? "语音过滤已启用" : "语音过滤未启用");
+  }
+  // 麦克风设备与探测电平：电平过低时用红色提示，帮助用户发现选错设备
+  const m = state.micInfo;
+  if (m && m.name) {
+    const db = m.probe_db;
+    const low = typeof db === "number" && db < -55;
+    const tag = low ? ` ⚠ 麦克风电平偏低(${db}dBFS)` : ` · 麦克风:${m.name}`;
+    txt += tag;
+    el.style.color = low ? "#c0392b" : "";
+  } else {
+    el.style.color = "";
+  }
+  el.textContent = txt;
 }
 
-function renderEvent(evt, prepend) {
-  const cfg = TYPES[evt.type] || { name: evt.label, color: "#64748b" };
-  const div = document.createElement("div");
-  div.className = "evt";
-  div.style.borderLeftColor = cfg.color;
-  div.innerHTML = `
-    <div class="time">${Number(evt.start).toFixed(2)}s</div>
-    <div>
-      <div class="name" style="color:${cfg.color}">${evt.label}
-        <span class="meta">· ${LEVEL[evt.level] || evt.level}
-        · 得分 ${Number(evt.score ?? 0).toFixed(2)}
-        · 持续 ${evt.duration ?? "?"}s</span></div>
-      <div class="meta">结束 ${Number(evt.end).toFixed(2)}s</div>
-    </div>
-    <div>${evt.clip ? `<button data-clip="${evt.clip}">回放</button>` : ""}</div>`;
-  const box = $("events");
-  box.querySelector(".empty")?.remove();
-  if (prepend) box.prepend(div); else box.appendChild(div);
-  div.querySelector("button")?.addEventListener("click", (e) => {
-    new Audio(e.target.dataset.clip).play().catch(() => alert("片段已不存在"));
-  });
+/* ================================================================
+   得分表
+   ================================================================ */
+const meters = {};
+(() => {
+  const host = $("meters");
+  for (const key of KEYS) {
+    const cfg = TYPES[key];
+    const el = document.createElement("div");
+    el.className = "meter";
+    el.innerHTML =
+      '<div class="meter-top">' +
+        '<span class="meter-name">' +
+          '<i class="dot" style="background:' + cfg.color + '"></i>' + cfg.name +
+        "</span>" +
+        '<span class="meter-val">0.00</span>' +
+      "</div>" +
+      '<div class="track"><span class="fillbar" style="background:' + cfg.color + '"></span></div>';
+    host.appendChild(el);
+    meters[key] = {
+      root: el,
+      bar: el.querySelector(".fillbar"),
+      val: el.querySelector(".meter-val"),
+    };
+  }
+})();
+
+function applyThresholds() {
+  for (const key of KEYS) {
+    const t = state.thresholds[key];
+    if (typeof t === "number") TYPES[key].thr = t;
+  }
 }
 
-function tick(type) {
-  const grid = $("timeline").children;
-  for (let i = TICKS - 1; i > 0; i--) grid[i].style.background = grid[i - 1].style.background;
-  grid[TICKS - 1].style.background = type ? (TYPES[type]?.color || "#64748b") : "#0d1524";
+function updateMeters(scores) {
+  let best = 0, bestKey = null, second = 0, secondKey = null;
+  for (const key of KEYS) {
+    const v = Math.max(0, Math.min(1, Number(scores?.[key] ?? 0)));
+    const m = meters[key];
+    m.bar.style.width = (v * 100).toFixed(1) + "%";
+    m.val.textContent = v.toFixed(2);
+    m.root.classList.toggle("hot", v >= TYPES[key].thr);
+    if (v > best) {
+      second = best; secondKey = bestKey;
+      best = v; bestKey = key;
+    } else if (v > second) {
+      second = v; secondKey = key;
+    }
+  }
+
+  /* 状态说明要能回答"我现在到底听到什么"，而不只是报个数字。
+     三种状态：
+       静默      —— 所有类都低于 0.05
+       明确      —— 最高分 >= 该类的判决阈值，且领先第二名足够多
+       不确定    —— 最高分不够高，或和第二名靠得太近（这几类本来就容易混）
+     最后一类最重要：哭泣/争吵/撞击在声学上有真实重叠，
+     与其硬报一个类别，不如诚实地说"像 A，但也像 B"。 */
+  const note = $("meterNote");
+  const thr = bestKey ? TYPES[bestKey].thr : 0.3;
+  const margin = best - second;
+  const ambiguous = best >= 0.15 && (best < thr || margin < 0.15);
+
+  if (best < 0.05) {
+    note.textContent = "静默";
+    note.style.color = "";
+    note.style.fontWeight = "";
+  } else if (ambiguous) {
+    note.textContent = "不确定：" + TYPES[bestKey].name + " " + best.toFixed(2) +
+      (secondKey ? " / " + TYPES[secondKey].name + " " + second.toFixed(2) : "");
+    note.style.color = "var(--quarrel)";
+    note.style.fontWeight = "600";
+  } else {
+    note.textContent = TYPES[bestKey].name + " " + best.toFixed(2);
+    note.style.color = TYPES[bestKey].color;
+    note.style.fontWeight = "600";
+  }
+}
+
+/* ================================================================
+   波形
+   ================================================================ */
+const cv = $("wave");
+const ctx = cv.getContext("2d");
+let W = 0, H = 0;
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const r = cv.getBoundingClientRect();
+  W = Math.max(1, Math.round(r.width));
+  H = Math.max(1, Math.round(r.height));
+  cv.width = Math.round(W * dpr);
+  cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+
+function draw() {
+  if (!W || !H) return;
+  ctx.clearRect(0, 0, W, H);
+
+  const h = state.history;
+  if (h.length < 2) {
+    ctx.fillStyle = "#c3cad2";
+    ctx.font = "12px " + getComputedStyle(document.body).getPropertyValue("--sans");
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("等待音频…", W / 2, H / 2);
+    return;
+  }
+
+  const tNow = h[h.length - 1].t;
+  const t0 = tNow - WINDOW_SEC;
+  const visible = h.filter((p) => p.t >= t0);
+  if (!visible.length) return;
+
+  const xOf = (t) => ((t - t0) / WINDOW_SEC) * W;
+
+  /* --- 量程自适应：静音帧会到 -200 dBFS，写死量程会把曲线压平 --- */
+  const dbs = visible.map((p) => p.db).filter((v) => isFinite(v));
+  let lo = -70, hi = -10;
+  if (dbs.length >= 4) {
+    const s = dbs.slice().sort((a, b) => a - b);
+    const q = (f) => s[Math.min(s.length - 1, Math.max(0, Math.floor(f * s.length)))];
+    lo = Math.max(q(0.05), -80);
+    hi = Math.min(Math.max(q(0.95), lo + 12), 0);
+    const pad = (hi - lo) * 0.1;
+    lo -= pad; hi += pad;
+  }
+  $("dbRange").textContent = Math.round(hi) + " ~ " + Math.round(lo) + " dBFS";
+
+  const padY = 16;
+  const plotH = H - padY * 2;
+  const yOf = (db) => {
+    if (!isFinite(db)) return H - padY;
+    const n = Math.max(0, Math.min(1, (db - lo) / (hi - lo)));
+    return H - padY - n * plotH;
+  };
+
+  /* --- 会话起点左侧留白 --- */
+  const tOldest = h[0].t;
+  if (tOldest > t0 + 0.5) {
+    const xEdge = Math.max(0, xOf(tOldest));
+    ctx.fillStyle = "rgba(28,33,38,.018)";
+    ctx.fillRect(0, 0, xEdge, H);
+  }
+
+  /* --- 面积 + 描线 --- */
+  const pts = visible.map((p) => [xOf(p.t), yOf(p.db)]);
+
+  // 面积
+  const grad = ctx.createLinearGradient(0, padY, 0, H - padY);
+  grad.addColorStop(0, "rgba(61,126,232,.20)");
+  grad.addColorStop(1, "rgba(61,126,232,.02)");
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], H - padY);
+  for (const [x, y] of pts) ctx.lineTo(x, y);
+  ctx.lineTo(pts[pts.length - 1][0], H - padY);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // 线
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) {
+    ctx.lineTo(pts[i][0], pts[i][1]);
+  }
+  ctx.strokeStyle = "#3d7ee8";
+  ctx.lineWidth = 1.6;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.stroke();
+
+  /* --- 事件标记：细竖线 + 顶部小点 --- */
+  for (const evt of state.events) {
+    const t = Number(evt.start);
+    if (!isFinite(t) || t < t0 || t > tNow) continue;
+    const cfg = TYPES[evt.type];
+    if (!cfg) continue;
+    const x = Math.round(xOf(t)) + 0.5;
+
+    ctx.strokeStyle = cfg.color;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, padY);
+    ctx.lineTo(x, H - padY);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    ctx.beginPath();
+    ctx.arc(x, padY + 3, 3, 0, Math.PI * 2);
+    ctx.fillStyle = cfg.color;
+    ctx.fill();
+  }
+}
+
+/* ================================================================
+   事件列表
+   ================================================================ */
+function refreshCounts() {
+  const n = {};
+  for (const e of state.events) n[e.type] = (n[e.type] || 0) + 1;
+
+  $("counts").innerHTML = KEYS.map((k) => {
+    const c = n[k] || 0;
+    return '<span class="count"><i class="dot" style="background:' +
+           TYPES[k].color + '"></i>' + TYPES[k].name + " <b>" + c + "</b></span>";
+  }).join("");
+
+  $("evtTotal").textContent = state.events.length + " 条";
+}
+
+function makeItem(evt, isNew) {
+  const cfg = TYPES[evt.type] || {
+    name: evt.label || "未知事件",
+    color: "#949ca6",
+    tint: "rgba(148,156,166,.12)",
+    icon: "?",
+  };
+  const [lvBg, lvFg] = LEVEL_COLOR[evt.level] || LEVEL_COLOR.info;
+
+  const el = document.createElement("div");
+  el.className = "item" + (isNew ? " new" : "");
+
+  const start = Number(evt.start ?? 0);
+  const dur = evt.duration;
+  const score = Number(evt.score ?? 0);
+
+  el.innerHTML =
+    '<span class="badge" style="background:' + cfg.tint + ";color:" + cfg.color + '">' +
+      cfg.icon +
+    "</span>" +
+    '<span class="item-main">' +
+      '<span class="item-name">' + (evt.label || cfg.name) +
+        '<span class="lvl" style="background:' + lvBg + ";color:" + lvFg + '">' +
+          (LEVEL_CN[evt.level] || "提示") +
+        "</span>" +
+      "</span>" +
+      '<span class="item-sub">' + start.toFixed(2) + " s" +
+        " · 得分 " + score.toFixed(2) +
+        (dur != null ? " · " + Number(dur).toFixed(1) + " s" : "") +
+      "</span>" +
+    "</span>" +
+    '<button type="button" class="play" aria-label="回放这段声音">' +
+      '<svg width="13" height="13" viewBox="0 0 13 13" fill="currentColor">' +
+        '<path d="M3.5 2.2v8.6l7-4.3z"/></svg>' +
+    "</button>";
+
+  const btn = el.querySelector(".play");
+  if (evt.clip) {
+    btn.addEventListener("click", () => {
+      new Audio(evt.clip).play().catch(() => {
+        btn.disabled = true;
+      });
+    });
+  } else {
+    btn.disabled = true;
+  }
+  return el;
+}
+
+function prependEvent(evt) {
+  $("empty")?.remove();
+  $("log").prepend(makeItem(evt, true));
+}
+
+function rebuildLog(sortedAsc) {
+  const log = $("log");
+  log.innerHTML = "";
+  if (!sortedAsc.length) {
+    log.innerHTML =
+      '<div class="empty" id="empty">还没有事件<br />' +
+      "选一段<b>回放文件</b>，或对着麦克风<b>拍一下手</b></div>";
+    refreshCounts();
+    return;
+  }
+  for (const evt of sortedAsc.slice().reverse()) {
+    log.appendChild(makeItem(evt, false));
+  }
+  refreshCounts();
+}
+
+/* ================================================================
+   历史统计
+   ================================================================ */
+async function loadStats() {
+  try {
+    const st = await (await fetch("/api/stats?hours=24")).json();
+    if (!st.total) {
+      $("statsCard").hidden = true;
+      return;
+    }
+    $("statsCard").hidden = false;
+    $("statsMeta").textContent = "最近 24 小时 · 共 " + st.total + " 条";
+
+    /* 按小时柱状图：现在这个小时用深色标出来 */
+    const hours = st.by_hour || new Array(24).fill(0);
+    const maxH = Math.max(1, ...hours);
+    const nowHour = new Date().getHours();
+    const hb = $("hourbars");
+    hb.innerHTML = hours.map((v, i) => {
+      const pct = Math.max(3, (v / maxH) * 100);
+      return '<div class="hourbar' + (v > 0 ? " has" : "") + '"' +
+             ' style="height:' + pct + '%' +
+             (i === nowHour ? ";outline:1.5px solid #3d7ee8;outline-offset:1px" : "") +
+             '" data-tip="' + i + " 点 · " + v + ' 条"></div>';
+    }).join("");
+
+    /* 时刻标签：每 3 小时标一次，避免挤成一团 */
+    let labels = "";
+    for (let i = 0; i < 24; i++) {
+      labels += "<span>" + (i % 3 === 0 ? i : "") + "</span>";
+    }
+    if (!$("hourlabels")) {
+      const d = document.createElement("div");
+      d.className = "hourlabels";
+      d.id = "hourlabels";
+      hb.parentNode.insertBefore(d, hb.nextSibling);
+    }
+    $("hourlabels").innerHTML = labels;
+
+    /* 按类型累计条 */
+    const byType = st.by_type || {};
+    const maxT = Math.max(1, ...Object.values(byType));
+    $("typelist").innerHTML = KEYS.map((k) => {
+      const v = byType[k] || 0;
+      const pct = (v / maxT) * 100;
+      return '<div class="typerow' + (v === 0 ? " zero" : "") + '">' +
+        "<span>" + TYPES[k].name + "</span>" +
+        '<span class="tbar"><span class="tfill" style="width:' + pct +
+          "%;background:" + TYPES[k].color + '"></span></span>' +
+        '<span class="tnum">' + v + "</span>" +
+      "</div>";
+    }).join("");
+  } catch (err) {
+    $("statsCard").hidden = true;
+  }
+}
+
+/* ================================================================
+   交互
+   ================================================================ */
+function setKind(kind, file) {
+  state.kind = kind;
+  $("btnMic").setAttribute("aria-pressed", String(kind === "mic"));
+  $("btnReplay").setAttribute("aria-pressed", String(kind === "replay"));
+  $("srcHint").textContent =
+    kind === "replay" ? "回放 " + (file || "—")
+    : kind === "mic" ? "监听麦克风"
+    : "未开始";
+  $("micWarn").hidden = true;
+  state.silent = 0;
 }
 
 async function loadSources() {
   try {
-    const j = await (await fetch("/api/sources")).json();
+    const data = await (await fetch("/api/sources")).json();
     const sel = $("src");
     sel.innerHTML = "";
-    for (const s of j.sources) {
-      const o = document.createElement("option");
-      o.value = s.name;
-      o.textContent = `${s.name}（${s.duration ?? "?"}s）`;
-      sel.appendChild(o);
+
+    const groups = new Map();
+    for (const s of data.sources || []) {
+      const label = s.set === "eval_desed" ? "公开评测集" : "自录素材";
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(s);
     }
-    const prefer = ["impact_02.wav", "cry_02.wav", "impact_01.wav"];
+    for (const [label, items] of groups) {
+      const og = document.createElement("optgroup");
+      og.label = label + "（" + items.length + "）";
+      for (const s of items) {
+        const o = document.createElement("option");
+        o.value = s.path || s.name;
+        o.textContent = s.name + (s.duration != null ? "   " + s.duration + " s" : "");
+        og.appendChild(o);
+      }
+      sel.appendChild(og);
+    }
+
+    const prefer = ["1Ro0FgMWTUE_120_130.wav", "-6Vtt4ubkC8_78_88.wav"];
     for (const p of prefer) {
-      if (j.sources.some((s) => s.name === p)) { sel.value = p; break; }
+      const hit = Array.from(sel.options).find((o) => o.textContent.startsWith(p));
+      if (hit) { sel.value = hit.value; break; }
     }
-  } catch (e) { console.warn("加载素材列表失败", e); }
+    if (!sel.options.length) {
+      sel.innerHTML = '<option value="">没有素材，先运行 fetch_desed.py</option>';
+    }
+  } catch (err) {
+    $("srcHint").textContent = "素材加载失败";
+  }
 }
 
 async function switchMode(mode) {
@@ -241,66 +1145,158 @@ async function switchMode(mode) {
     body.loop = $("loop").checked;
   }
   try {
-    const r = await fetch("/api/switch", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+    const res = await fetch("/api/switch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    const j = await r.json();
-    if (!j.ok) { alert("切换失败：" + (j.error || "未知错误")); return; }
-    $("micWarn").style.display = "none";
-  } catch (e) {
-    alert("切换失败：" + e.message);
+    const data = await res.json();
+    if (!data.ok) $("srcHint").textContent = "失败：" + (data.error || "");
+  } catch (err) {
+    $("srcHint").textContent = "失败：" + err.message;
   }
 }
 
-function connect() {
-  const ws = new WebSocket(`ws://${location.host}/ws`);
-  ws.onopen = () => { $("dot").className = "dot on"; };
-  ws.onclose = () => {
-    $("dot").className = "dot off";
-    $("mode").textContent = "连接断开，3 秒后重连…";
-    setTimeout(connect, 3000);
-  };
-  ws.onmessage = (e) => {
-    const msg = JSON.parse(e.data);
-    if (msg.type === "hello") {
-      $("mode").textContent = msg.mode;
-      setKindUI(msg.kind, msg.file);
-      clearEvents();
-      (msg.events || []).forEach((evt) => renderEvent(evt, false));
-    } else if (msg.type === "mode") {
-      setKindUI(msg.kind, msg.file);
-      clearEvents();
-      (msg.events || []).forEach((evt) => renderEvent(evt, false));
-    } else if (msg.type === "error") {
-      $("srcHint").textContent = "错误：" + msg.message;
-    } else if (msg.type === "frame") {
-      const lv = Math.max(0, Math.min(1, msg.level || 0));
-      $("levelFill").style.width = (lv * 100).toFixed(0) + "%";
-      $("levelDb").textContent = `${msg.rms_db} dBFS`;
-      $("elapsed").textContent = `${msg.t}s`;
-      for (const [key, el] of Object.entries(scoreEls)) {
-        const v = (msg.scores && msg.scores[key]) || 0;
-        el.fill.style.width = (v * 100).toFixed(0) + "%";
-        el.val.textContent = v.toFixed(2);
-      }
-      // 麦克风模式下的"没信号"提示
-      if (currentKind === "mic") {
-        silentFrames = (msg.rms_db ?? 0) < -60 ? silentFrames + 1 : 0;
-        $("micWarn").style.display = silentFrames > 100 ? "inline" : "none";
-      }
-    } else if (msg.type === "event") {
-      renderEvent(msg.event, true);
-      tick(msg.event.type);
+$("btnMic").addEventListener("click", () => switchMode("mic"));
+$("btnReplay").addEventListener("click", () => switchMode("replay"));
+$("loop").addEventListener("change", () => {
+  if (state.kind === "replay") switchMode("replay");
+});
+
+async function loadStatus() {
+  try {
+    const data = await (await fetch("/api/status")).json();
+    for (const key of KEYS) {
+      const t = data.rules?.[key]?.threshold;
+      if (typeof t === "number") state.thresholds[key] = t;
     }
-  };
+    applyThresholds();
+    if (data.mode) {
+      state.modeText = data.mode;
+      state.vadOn = data.vad;
+      state.micInfo = data.mic || null;
+      renderModelLine();
+    }
+  } catch (err) { /* 忽略 */ }
+}
+
+/* ================================================================
+   WebSocket
+   ================================================================ */
+let ws = null;
+let retry = null;
+
+function setConn(cls, text) {
+  $("pip").className = "pip " + cls;
+  $("connText").textContent = text;
+}
+
+function connect() {
+  clearTimeout(retry);
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  ws = new WebSocket(proto + "//" + location.host + "/ws");
+
+  ws.addEventListener("open", () => setConn("on", "已连接"));
+  ws.addEventListener("close", () => {
+    setConn("off", "已断开");
+    retry = setTimeout(connect, 2500);
+  });
+  ws.addEventListener("error", () => setConn("off", "连接异常"));
+
+  ws.addEventListener("message", (e) => {
+    let msg;
+    try { msg = JSON.parse(e.data); } catch { return; }
+
+    if (msg.type === "hello" || msg.type === "mode") {
+      if (msg.mode) { state.modeText = msg.mode; renderModelLine(); }
+      setKind(msg.kind, msg.file);
+      state.history = [];
+      state.backend = null;
+      $("backend").innerHTML = "";
+      state.events = (msg.events || []).slice();
+      rebuildLog(state.events);
+      draw();
+      return;
+    }
+
+    if (msg.type === "error") {
+      $("srcHint").textContent = "错误：" + (msg.message || "");
+      return;
+    }
+
+    if (msg.type === "frame") {
+      pushFrame(msg);
+      return;
+    }
+
+    if (msg.type === "event" && msg.event) {
+      state.events.push(msg.event);
+      state.events.sort((a, b) => a.start - b.start);
+      prependEvent(msg.event);
+      refreshCounts();
+      draw();
+      scheduleStatsRefresh();
+    }
+  });
+
   setInterval(() => {
-    if (ws.readyState === WebSocket.OPEN) ws.send("ping");
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send("ping");
   }, 20000);
 }
 
-setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("zh-CN"); }, 1000);
+function pushFrame(msg) {
+  const t = Number(msg.t ?? 0);
+  const db = Number(msg.rms_db ?? -70);
+
+  state.history.push({ t, db, scores: msg.scores || {} });
+  if (state.history.length > MAX_POINTS) {
+    state.history.splice(0, state.history.length - MAX_POINTS);
+  }
+
+  $("elapsed").textContent = t.toFixed(1) + " s";
+  updateMeters(msg.scores);
+
+  if (msg.backend && msg.backend !== state.backend) {
+    state.backend = msg.backend;
+    const cn = { clf: "识别用探针", fusion: "识别用融合", dsp: "识别用纯规则" }[msg.backend]
+               || msg.backend;
+    $("backend").innerHTML = '<span class="tag ' + msg.backend + '">' + cn + "</span>";
+  }
+
+  if (state.kind === "mic") {
+    state.silent = db < -60 ? state.silent + 1 : 0;
+    $("micWarn").hidden = state.silent <= 100;
+  }
+
+  draw();
+}
+
+/* ================================================================
+   启动
+   ================================================================ */
+let statsTimer = null;
+function scheduleStatsRefresh() {
+  // 事件密集时避免每个事件都打一次接口，合并成 3 秒一次
+  if (statsTimer) return;
+  statsTimer = setTimeout(() => {
+    statsTimer = null;
+    loadStats();
+  }, 3000);
+}
+
+setInterval(() => {
+  $("clock").textContent = new Date().toLocaleTimeString("zh-CN", {
+    hour: "2-digit", minute: "2-digit", hour12: false,
+  });
+}, 1000);
+
+window.addEventListener("resize", resize);
+if (window.ResizeObserver) new ResizeObserver(resize).observe(cv);
+
+resize();
+loadStatus();
 loadSources();
+loadStats();
 connect();
 </script>
 </body>

@@ -1,10 +1,16 @@
 # 环境音频智能情绪识别系统 —— 依赖清单
-# 版本已固定并在 Python 3.12 + Windows 上实测通过，避免 pip 依赖回溯（会很慢）。
 #
-# 国内装不上/太慢时加镜像：
+# 已在 **Python 3.11.18 + Windows 11 x64 + CPU** 上完整实测通过
+# （v1 写的 3.12 未在这台机器上验证；3.13/3.14 上 numpy/numba/torch 装不上）。
+#
+# 国内加速：
 #   pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 #
-# 阶段0/1：音频处理与可视化
+# 重装建议用 uv（快 10 倍，且能自动下 Python 3.11）：
+#   uv venv --python 3.11 .venv
+#   uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+
+# ---------- 阶段0/1：音频处理与可视化 ----------
 numpy==1.26.4
 scipy==1.13.1
 librosa==0.10.2.post1
@@ -14,12 +20,44 @@ soundfile==0.12.1
 sounddevice==0.4.7
 matplotlib==3.9.2
 
-# 阶段2：预训练音频事件模型（CPU 版即可；Windows 上 PyPI 的 torch 就是 CPU 版，198MB）
-torch==2.2.2
-torchaudio==2.2.2
+# ---------- 阶段2：预训练骨干（CPU 版够用）----------
+# torch 2.15 是 PyPI 上 python 3.11 可装的新版；v1 固定 2.2.2 也能用
+torch>=2.2
+torchaudio>=2.2
+# 原方案骨干（保留作对照实验，见 reports/backbone_compare.md）
 panns-inference==0.1.1
+# 新方案骨干 CED-Base：走 transformers 的 trust_remote_code 加载
+transformers>=4.40
+safetensors
+# CED 权重下载与完整性校验（_tools/fetch.py 用标准库，无需额外依赖）
 
-# 阶段4：Web 服务与实时推送
-fastapi==0.115.0
-uvicorn[standard]==0.30.6
-python-multipart==0.0.34
+# ---------- 阶段2/3.5：探针训练与评测 ----------
+# ⚠️ v1 的 requirements 漏了这个 —— 导致 train_classifier.py 直接 ImportError，
+#    而 infer.load_classifier() 又把异常吞掉，表现为「静默降级到规则版」，
+#    使用者以为自己在用训练版。这是 v1 最隐蔽的坑。
+scikit-learn>=1.4
+
+# ---------- 阶段4：Web 服务与实时推送 ----------
+fastapi>=0.110
+uvicorn[standard]>=0.29
+
+# ---------- 阶段5：SED 标准评测 ----------
+# sed_eval 依赖 dcase_util，后者仍 import pkg_resources，
+# 所以 setuptools 必须钉在 81 以下（>=82 已移除 pkg_resources）
+sed_eval==0.2.1
+setuptools<81
+
+# ---------- 数据集读取 ----------
+# DESED 的 HF 镜像以 parquet 分发（_tools/fetch_desed.py 解包）
+# pyarrow 16.x 兼容 numpy 1.26；pyarrow >= 20 要求 numpy 2.x
+pyarrow>=16,<18
+
+# ---------- v5：语音活动检测（VAD）----------
+# 用途：压制「正常说话被误判成哭泣/机器异响」这类误报。
+# 实测：模型仅 ~2MB，CPU 上 1 秒音频推理 21ms（比骨干 CED 还快 3 倍）。
+# 未安装时系统会自动跳过 VAD（见 src/vad.py），不影响主流程。
+silero-vad>=5.0
+onnxruntime>=1.16
+
+# 注：v1 里的 python-multipart 已删除 —— 全项目没有任何 Form()/File()/UploadFile
+# 使用了它，属于无用依赖（且它要求 Python>=3.11，会挡住 3.10 用户）。

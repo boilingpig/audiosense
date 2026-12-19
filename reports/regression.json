@@ -1,0 +1,62 @@
+[
+  {
+    "name": "config 配置项",
+    "status": "PASS",
+    "detail": "BACKBONE=ced 事件类=8 映射条目=93"
+  },
+  {
+    "name": "AudioSet 标签别名兼容",
+    "status": "PASS",
+    "detail": "精简标签匹配 cry=4 impact=1；全名匹配 cry=4"
+  },
+  {
+    "name": "CLI 参数定义",
+    "status": "PASS",
+    "detail": "10 个 CLI 正常"
+  },
+  {
+    "name": "CED 分类头复原",
+    "status": "PASS",
+    "detail": "tag=(1, 527) embed=(1, 768) labels=527"
+  },
+  {
+    "name": "PANNs 骨干",
+    "status": "PASS",
+    "detail": "embed=(1, 2048)"
+  },
+  {
+    "name": "探针与骨干匹配",
+    "status": "PASS",
+    "detail": "probe_ced.pkl 类别=['alarm', 'cry', 'glass', 'impact', 'knock', 'machine', 'none', 'quarrel', 'water']"
+  },
+  {
+    "name": "backend 不静默降级",
+    "status": "PASS",
+    "detail": "正常=clf 降级=dsp 类别=8"
+  },
+  {
+    "name": "pipeline 端到端",
+    "status": "PASS",
+    "detail": "9 窗 → 0 事件"
+  },
+  {
+    "name": "DESED 数据完整性",
+    "status": "PASS",
+    "detail": "374 clip / 776 事件 / 99% 为完整 10s"
+  },
+  {
+    "name": "评测指标自洽性",
+    "status": "PASS",
+    "detail": "自洽性 OK（真值=1.0，空预测=0.0）"
+  },
+  {
+    "name": "关键报告存在",
+    "status": "PASS",
+    "detail": "4 份报告齐全"
+  },
+  {
+    "name": "server 可导入",
+    "status": "PASS",
+    "detail": "server 可导入"
+  }
+]

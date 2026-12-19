@@ -1,0 +1,38 @@
+[
+  {
+    "win": 0.5,
+    "median": 6,
+    "overall_f1": 0.1753,
+    "impact_f1": 0.0426,
+    "impact_r": 0.024,
+    "impact_p": 0.1875,
+    "machine_f1": 0.2874,
+    "machine_r": 0.2637,
+    "fa_per_hour": 335.42,
+    "n_pred": 92
+  },
+  {
+    "win": 1.0,
+    "median": 3,
+    "overall_f1": 0.2288,
+    "impact_f1": 0.1046,
+    "impact_r": 0.064,
+    "impact_p": 0.2857,
+    "machine_f1": 0.3529,
+    "machine_r": 0.2967,
+    "fa_per_hour": 276.57,
+    "n_pred": 90
+  },
+  {
+    "win": 2.0,
+    "median": 2,
+    "overall_f1": 0.2013,
+    "impact_f1": 0.069,
+    "impact_r": 0.04,
+    "impact_p": 0.25,
+    "machine_f1": 0.3268,
+    "machine_r": 0.2747,
+    "fa_per_hour": 276.57,
+    "n_pred": 82
+  }
+]

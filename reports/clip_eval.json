@@ -1,0 +1,84 @@
+{
+  "panns": {
+    "mAP": 0.8189029105088714,
+    "mAP_ci": [
+      0.7936685714715228,
+      0.8534891853810702
+    ],
+    "micro_f1": 0.793306196291271,
+    "macro_f1": 0.7880121107160603,
+    "hamming": 0.06604046242774567,
+    "acc_single": 0.5679190751445087,
+    "acc_ci": [
+      0.5289017341040463,
+      0.5997109826589595
+    ],
+    "n_files": 692,
+    "n_classes": 10,
+    "classes": [
+      "Alarm_bell_ringing",
+      "Blender",
+      "Cat",
+      "Dishes",
+      "Dog",
+      "Electric_shaver_toothbrush",
+      "Frying",
+      "Running_water",
+      "Speech",
+      "Vacuum_cleaner"
+    ],
+    "per_class_ap": {
+      "Alarm_bell_ringing": 0.8513432611374996,
+      "Blender": 0.6051065244620397,
+      "Cat": 0.9516255204965739,
+      "Dishes": 0.702366618793363,
+      "Dog": 0.8621315908291367,
+      "Electric_shaver_toothbrush": 0.8261341805495398,
+      "Frying": 0.8885994803226418,
+      "Running_water": 0.7473617181234025,
+      "Speech": 0.9339648481524959,
+      "Vacuum_cleaner": 0.8203953622220216
+    }
+  },
+  "ced": {
+    "mAP": 0.9317295753715065,
+    "mAP_ci": [
+      0.9158394192864152,
+      0.9437461837988533
+    ],
+    "micro_f1": 0.8662477558348295,
+    "macro_f1": 0.8653252148467949,
+    "hamming": 0.0430635838150289,
+    "acc_single": 0.6228323699421965,
+    "acc_ci": [
+      0.5873916184971099,
+      0.656828034682081
+    ],
+    "n_files": 692,
+    "n_classes": 10,
+    "classes": [
+      "Alarm_bell_ringing",
+      "Blender",
+      "Cat",
+      "Dishes",
+      "Dog",
+      "Electric_shaver_toothbrush",
+      "Frying",
+      "Running_water",
+      "Speech",
+      "Vacuum_cleaner"
+    ],
+    "per_class_ap": {
+      "Alarm_bell_ringing": 0.9502244767309462,
+      "Blender": 0.853354247286268,
+      "Cat": 0.9739727325692955,
+      "Dishes": 0.8825552148432119,
+      "Dog": 0.9734523900632374,
+      "Electric_shaver_toothbrush": 0.9445508605144386,
+      "Frying": 0.9252470229311911,
+      "Running_water": 0.9123539218934019,
+      "Speech": 0.9706760587533844,
+      "Vacuum_cleaner": 0.9309088281296914
+    }
+  }
+}
