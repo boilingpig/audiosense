@@ -117,6 +117,16 @@ def _load():
         if _MODEL["loaded"]:
             return _MODEL["m"]
         _MODEL["loaded"] = True
+        # silero_vad/model.py 在 import 时执行 torch.set_num_threads(1)，
+        # 会把整个进程的 torch 线程数改成 1 —— 而 CED 骨干走的是同一个 torch，
+        # 单线程下每次前向慢一倍（53ms → 108ms，实时流从 4.4x 掉到 2.1x）。
+        # 这里先记下当前线程数，import 完立刻恢复。
+        n_threads = None
+        try:
+            import torch
+            n_threads = torch.get_num_threads()
+        except Exception:
+            pass
         try:
             from silero_vad import load_silero_vad
             _MODEL["m"] = load_silero_vad(onnx=True)
@@ -125,6 +135,14 @@ def _load():
             _MODEL["failed"] = True
             print(f"[VAD] 不可用（{type(exc).__name__}），跳过语音过滤")
             _MODEL["m"] = None
+        finally:
+            if n_threads:
+                try:
+                    import torch
+                    if torch.get_num_threads() != n_threads:
+                        torch.set_num_threads(n_threads)
+                except Exception:
+                    pass
         return _MODEL["m"]
 
 

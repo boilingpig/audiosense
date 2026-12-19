@@ -18,7 +18,7 @@ import numpy as np
 
 from config import BACKBONE, HOP_SEC, REPORTS_DIR, SAMPLE_RATE, WIN_SEC
 from infer import EVENT_KEYS, classify, load_tagger, resolve_map
-from pipeline import RULES, STATS, decide
+from pipeline import RULES, decide
 
 # 麦克风设备探测结果的全局记录（供 /api/status 展示，方便用户自查）
 # 为什么要把这个暴露出去：之前"什么都识别不出来"排查了半天，
@@ -304,7 +304,7 @@ def mic_blocks(device=None, blocksize_ms=50):
     if not cands:
         raise RuntimeError("没有可用的麦克风设备")
 
-    def open_stream(dev, n_chk=12):
+    def open_stream(dev, n_chk=8):
         """开流并按最终路径取块，返回 (stream, 队列, 电平 dBFS, 采样率)。"""
         info = sd.query_devices(dev, kind="input")
         native = int(info["default_samplerate"])
@@ -322,12 +322,12 @@ def mic_blocks(device=None, blocksize_ms=50):
         st = sd.InputStream(samplerate=native, channels=1, dtype="float32",
                             device=dev, callback=cb, blocksize=0)
         st.start()
-        time.sleep(0.35)        # 丢掉启动初期的填充块
+        time.sleep(0.25)        # 丢掉启动初期的填充块
         q.clear()
         buf = []
-        deadline = time.time() + 1.0
+        deadline = time.time() + 0.9
         while len(buf) < n_chk and time.time() < deadline:
-            time.sleep(0.03)
+            time.sleep(0.02)
             latest = None
             while q:            # 只留最后一块，避免堆积旧数据
                 latest = q.popleft()
@@ -336,7 +336,7 @@ def mic_blocks(device=None, blocksize_ms=50):
             b = latest
             if _RES["fn"] is not None:
                 b = _RES["fn"](b, _RES["up"], _RES["down"]).astype(np.float32)
-            if np.all(np.isfinite(b)):
+            if np.all(np.isfinite(b)) and float(np.abs(b).max()) > 1e-5:
                 buf.append(b)
         lv = _level(np.concatenate(buf)) if buf else -999.0
         print(f"[麦克风] 设备 [{dev}] {info['name']}  实际流出电平 {lv:.1f} dBFS"

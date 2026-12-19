@@ -59,6 +59,7 @@ class Hub:
 HUB = Hub()
 MODEL = {"backbone": None, "label_map": None, "backbone_kind": BACKBONE,
          "cn": "未初始化", "force_fallback": False}
+_SOURCES_CACHE = {"key": None, "val": None}
 
 
 class Session:
@@ -226,13 +227,22 @@ async def sources():
     """
     import soundfile as sf
 
-    items = []
     # (目录, 分组标签, 是否按子目录分组)
     dirs = [
         (RAW_DIR, "自录素材", False),
         (DESED_EVAL_DIR, "公开评测集 DESED", False),
         (ESC50_DIR, "ESC-50（含哭泣/玻璃/敲门）", True),
     ]
+    # 2099 个 wav 逐个 sf.info 约 1s；目录没变就直接用上次结果（前端每次刷新都会调）
+    try:
+        key = tuple((str(d), d.stat().st_mtime_ns if d.exists() else 0)
+                    for d, _, _ in dirs)
+    except OSError:
+        key = None
+    if key is not None and _SOURCES_CACHE["key"] == key:
+        return _SOURCES_CACHE["val"]
+
+    items = []
     for d, tag, by_subdir in dirs:
         if not d.exists():
             continue
@@ -255,8 +265,10 @@ async def sources():
                 "class": cls,
                 "set": tag,
             })
-    return {"sources": items,
-            "dirs": [str(d) for d, _, _ in dirs if d.exists()]}
+    val = {"sources": items,
+           "dirs": [str(d) for d, _, _ in dirs if d.exists()]}
+    _SOURCES_CACHE["key"], _SOURCES_CACHE["val"] = key, val
+    return val
 
 
 @app.get("/api/stats")

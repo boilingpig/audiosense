@@ -36,8 +36,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config import (AUDIOSET_EVENT_MAP, BACKBONE, CLASSES, FMAX, FMIN,  # noqa: E402
-                    MODELS_DIR, N_FFT, N_MELS, SAMPLE_RATE)
+from config import (AUDIOSET_EVENT_MAP, BACKBONE, CLASSES, MODELS_DIR,  # noqa: E402
+                    N_FFT, SAMPLE_RATE)
 
 EVENT_KEYS = ["cry", "quarrel", "impact", "machine",
               "glass", "alarm", "knock", "water"]
@@ -269,8 +269,13 @@ def score_model(y, sr, backbone, label_map):
     同时返回嵌入（训练好的探针要用它），一次前向两用，不额外耗时。
     """
     audio = np.asarray(y, dtype=np.float32)[None, :]
-    probs = backbone.tag(audio)[0]
-    emb = backbone.embed(audio)[0]
+    # 一次前向同时拿到 527 类概率与嵌入；tag+embed 各算一遍会翻倍耗时。
+    if hasattr(backbone, "tag_and_embed"):
+        probs, emb = backbone.tag_and_embed(audio)
+        probs, emb = probs[0], emb[0]
+    else:                       # PANNs 等未合并的骨干走原路
+        probs = backbone.tag(audio)[0]
+        emb = backbone.embed(audio)[0]
     labels = backbone.labels()
     scores, evidence = {}, {}
     for event, hits in label_map.items():

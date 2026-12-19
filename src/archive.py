@@ -33,6 +33,10 @@ ARCHIVE = ROOT / "data" / "events_archive.jsonl"
 _LOCK = threading.Lock()
 MAX_BYTES = 8 * 1024 * 1024      # 超过 8MB 就滚动，避免无限增长
 
+# 解析结果缓存：文件没变就不重复读 + 重复 json.loads。
+# 归档长到几 MB 时每次 /api/stats 都全量重读会到秒级，缓存后是毫秒级。
+_CACHE = {"key": None, "rows": None}
+
 
 def _now_iso() -> str:
     return datetime.now().isoformat(timespec="seconds")
@@ -53,6 +57,7 @@ def append(evt: dict) -> None:
             _rotate_if_needed()
             with open(ARCHIVE, "a", encoding="utf-8") as fh:
                 fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            _CACHE["key"] = None        # 文件变了，作废缓存
     except Exception:
         # 归档失败绝不能影响主流程
         pass
@@ -73,6 +78,14 @@ def load(limit: int = 500) -> list[dict]:
     """读最近 limit 条（新的在后）。"""
     if not ARCHIVE.exists():
         return []
+    try:
+        st = ARCHIVE.stat()
+        key = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return []
+    with _LOCK:
+        if _CACHE["key"] == key and _CACHE["rows"] is not None:
+            return _CACHE["rows"][-limit:]
     out = []
     try:
         with _LOCK:
@@ -87,6 +100,9 @@ def load(limit: int = 500) -> list[dict]:
                         continue
     except Exception:
         return []
+    with _LOCK:
+        _CACHE["key"] = key
+        _CACHE["rows"] = out
     return out[-limit:]
 
 
@@ -176,6 +192,7 @@ def clear() -> int:
         with _LOCK:
             if ARCHIVE.exists():
                 ARCHIVE.unlink()
+            _CACHE["key"] = None
     except Exception:
         pass
     return n

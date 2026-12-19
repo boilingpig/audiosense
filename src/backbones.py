@@ -190,49 +190,26 @@ class CedBackbone:
         self.head_b = b1            # (527,)
 
     def _load_without_hub_labels(self, model_dir: Path):
-        """加载 CED 模型，**绕开它内置的联网取标签表行为**。
+        """用本地 config.json 直接建模型（不走 from_pretrained）。
 
-        踩坑记录（必须写在代码里，因为它极其隐蔽）：
-            `mispeech/ced-base` 的 `configuration_ced.py.__init__` 里有这么一行：
-
-                with open(cached_file("topel/ConvNeXt-Tiny-AT",
-                                      "class_labels_indices.csv"), "r") as f:
-                    ...
-
-            也就是说，**只要实例化 CEDConfig，transformers 就会去
-            huggingface.co 拉另一个仓库的 CSV**。后果：
-              * 断网 / 被墙时直接抛 OSError，整个识别链路降级到信号处理；
-              * 即使我们本地已经有完整的 model.safetensors，也照样失败；
-              * 即使用户设了 HF_HUB_OFFLINE=1，它反而更明确地报"找不到缓存"。
-
-            它要的那个 CSV 其实就是 AudioSet 的标签表，而 CED 自己的
-            config.json 里**已经带了完整的 id2label（527 项）**。
-            所以这里不去联网：先尝试正常加载；若因这个原因失败，
-            就用 `config.json` 手工构造 config（注入一个空的标签表），
-            再用 `from_config` 建模型。标签仍从 config.json 的 id2label 取，
-            结果与联网时完全一致。
+        原因：`mispeech/ced-base` 的 `configuration_ced.py` 在实例化时会
+        `cached_file("topel/ConvNeXt-Tiny-AT", "class_labels_indices.csv")`
+        去 huggingface.co 拉另一个仓库的 CSV。断网/离线时直接抛错，整条识别
+        链路会静默降级到信号处理。我们不用这个字段（标签从 config.json 的
+        id2label 取），所以 patch 掉它、注入空表，再用本地 config 直接建模型；
+        权重仍由 safetensors 显式加载 + strict 校验，结果与官方路径一致。
+        启动耗时主要在 import torch/transformers（约 11s），两条路径实测相当。
         """
-        import json
-
         from transformers import AutoConfig, AutoModel
 
         d = Path(model_dir)
-        try:
-            return AutoModel.from_pretrained(str(d), trust_remote_code=True)
-        except Exception as exc:
-            msg = f"{type(exc).__name__}: {exc}"
-            if "connect to" not in msg and "cached" not in msg:
-                raise
-
-        print("[CED] 检测到配置类内置的联网依赖（topel/ConvNeXt-Tiny-AT 标签表），"
-              "改用本地 config.json 构造，跳过联网。")
-
-        # 手工构造：patch 掉 CEDConfig 里对 cached_file 的调用
-        import transformers.dynamic_module_utils as _dmu
-
         type(self)._patch_cached_file()
-        cfg = AutoConfig.from_pretrained(str(d), trust_remote_code=True)
-        return AutoModel.from_config(cfg, trust_remote_code=True)
+        try:
+            cfg = AutoConfig.from_pretrained(str(d), trust_remote_code=True)
+            return AutoModel.from_config(cfg, trust_remote_code=True)
+        except Exception:
+            # 兜底：本地 config 构造失败时退回官方加载路径
+            return AutoModel.from_pretrained(str(d), trust_remote_code=True)
 
     @staticmethod
     def _patch_cached_file():
@@ -316,6 +293,22 @@ class CedBackbone:
         """帧级嵌入 (N, T, 768)，供训练帧级探针用。"""
         h = self._forward(batch)
         return h.numpy().astype(np.float32)
+
+    def tag_and_embed(self, batch: np.ndarray):
+        """一次前向同时返回 (527 类概率, 768 维嵌入)。
+
+        tag() 和 embed() 各跑一次完整前向，模型推理占单窗耗时的 95%；
+        两路结果来自同一个 (N, T, 768) 输出，没必要算两遍（省一半）。
+        """
+        torch = self._torch
+        h = self._forward(batch)                      # (N, T, 768)
+        mean = h.mean(dim=1)                          # (N, 768)
+        with torch.no_grad():
+            hn = self.head_norm(mean)
+            logits = hn @ self.head_w.t() + self.head_b
+            probs = torch.sigmoid(logits).numpy().astype(np.float32)
+        emb = _l2norm(mean.numpy().astype(np.float32))
+        return probs, emb
 
     def tag(self, batch: np.ndarray) -> np.ndarray:
         """(N, 768) 嵌入 -> (N, 527) AudioSet 类概率。

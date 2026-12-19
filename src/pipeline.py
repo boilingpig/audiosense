@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config import (BACKBONE, CLASSES, HOP_SEC, RAW_DIR, REPORTS_DIR,  # noqa: E402
+from config import (BACKBONE, CLASSES, HOP_SEC, REPORTS_DIR,  # noqa: E402
                     SAMPLE_RATE, WIN_SEC)
 from infer import EVENT_KEYS, classify, load_tagger, resolve_map  # noqa: E402
 
