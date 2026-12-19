@@ -312,20 +312,6 @@ class CedBackbone:
 
     TOKEN_HZ = 24.8          # 实测 10s -> 248 token；0.5~2s -> 24Hz
 
-    def token_probs(self, batch: np.ndarray) -> np.ndarray:
-        """帧级 AudioSet 概率：每个 token 都过一遍分类头。
-
-        返回 (N, T, 527)，T ≈ 输入秒数 × 24.8。
-        对每个 token 做 LayerNorm -> Linear -> sigmoid，
-        与官方 `forward_head()` 逐 token 处理完全一致。
-        """
-        torch = self._torch
-        h = self._forward(batch)                    # (N, T, 768)
-        with torch.no_grad():
-            h = self.head_norm(h)                   # LayerNorm 在 T 维上逐位置独立
-            logits = h @ self.head_w.t() + self.head_b   # (N, T, 527)
-            return torch.sigmoid(logits).numpy().astype(np.float32)
-
     def token_embeds(self, batch: np.ndarray) -> np.ndarray:
         """帧级嵌入 (N, T, 768)，供训练帧级探针用。"""
         h = self._forward(batch)

@@ -9,8 +9,8 @@
 
 | 模块 | 状态 | 实测依据 |
 |---|---|---|
-| 阶段 0 录音 | ✅ 可用 | `src/record.py` |
-| 阶段 1 特征与切片 | ✅ 可用 | `src/features.py`、`slice_windows.py` |
+| 阶段 0 录音 | ✅ 可用 | `_tools/record.py` |
+| 阶段 1 特征与切片 | ✅ 可用 | `_tools/features.py`、`_tools/slice_windows.py` |
 | 阶段 2 事件识别 | ✅ **已换骨干为 CED-Base** | 场景级 mAP **0.937**（原 PANNs 0.828） |
 | 阶段 3 时间轴判定 | ✅ 可用 | 事件级 F1 **0.337**（见下方"诚实的局限"） |
 | 阶段 3.5 迁移学习探针 | ✅ 已训练 | 留出集准确率 **88.6%**（3 类） |
@@ -118,10 +118,6 @@ audio-sense/
 ├─ src/
 │  ├─ config.py          # 全局参数 + 骨干选择 + AudioSet 映射
 │  ├─ backbones.py       # 【新】骨干抽象层（CED / PANNs 可切换）
-│  ├─ check_env.py       # 环境自检
-│  ├─ record.py          # 【阶段0】录音
-│  ├─ features.py        # 【阶段1】波形/梅尔谱/统计量
-│  ├─ slice_windows.py   # 【阶段1】滑窗切片
 │  ├─ infer.py           # 【阶段2】识别（探针 / 双路融合 / 降级）
 │  ├─ pipeline.py        # 【阶段3】时序判定 → events.json
 │  ├─ stream.py          # 【阶段4】实时流
@@ -136,6 +132,11 @@ audio-sense/
 │  ├─ regression.py      # 【新】交付前回归测试（12 项）
 │  └─ evaluate.py        # v1 的文件级评测（保留对照）
 ├─ _tools/
+│  ├─ check_env.py       # 环境自检
+│  ├─ record.py          # 【阶段0】录音
+│  ├─ features.py        # 【阶段1】波形/梅尔谱/统计量
+│  ├─ slice_windows.py   # 【阶段1】滑窗切片
+│  ├─ frame_detect.py    # 25Hz 帧级检测（实验路径）
 │  ├─ fetch.py           # 【新】通用断点续传下载器
 │  ├─ fetch_models.py    # 【新】一键下载+校验权重
 │  ├─ fetch_desed.py     # 【新】下载+解包 DESED
@@ -161,12 +162,12 @@ audio-sense/
 ### 阶段 0/1：录音、特征与切片
 
 ```powershell
-python src\record.py list                      # 看麦克风编号
-python src\record.py run cry 1 8                # 录 8 秒"哭泣"
-python src\record.py run quarrel 1 12           # 争吵要两个人录
-python src\features.py data\raw\cry_01.wav      # 出波形+梅尔谱图
-python src\features.py --grid impact data\raw\impact_*.wav
-python src\slice_windows.py                     # 切片 + index.csv
+python _tools\record.py list                      # 看麦克风编号
+python _tools\record.py run cry 1 8                # 录 8 秒"哭泣"
+python _tools\record.py run quarrel 1 12           # 争吵要两个人录
+python _tools\features.py data\raw\cry_01.wav      # 出波形+梅尔谱图
+python _tools\features.py --grid impact data\raw\impact_*.wav
+python _tools\slice_windows.py                     # 切片 + index.csv
 ```
 
 ### 阶段 2：单文件识别
@@ -271,13 +272,13 @@ python tests\evaluate.py --dir data\eval_desed
 
 | 现象 | 原因 / 解决 |
 |---|---|
-| `OSError: [Errno -9996] Invalid input device` | `python src\record.py list` 查设备号，加 `--device N` |
+| `OSError: [Errno -9996] Invalid input device` | `python _tools\record.py list` 查设备号，加 `--device N` |
 | `ModuleNotFoundError: No module named 'librosa'` | 忘了激活虚拟环境 |
 | 录音全是静音 | Windows 设置 → 隐私和安全性 → 麦克风 → 允许桌面应用访问 |
 | `torch.load` 报 `unexpected EOF` | 权重下载被截断。跑 `python _tools\fetch_models.py` 会自动续传 |
 | `ImportError: cannot import name 'MODEL_SR'` | 用了旧的 `config.py`，拉最新代码 |
 | `sed_eval` 报 `pkg_resources` 弃用警告 | 正常，`setuptools<81` 已钉住 |
-| 图里中文变方块 | 系统缺微软雅黑；改 `features.py` 里的 `plt.rcParams` |
+| 图里中文变方块 | 系统缺微软雅黑；改 `_tools/features.py` 里的 `plt.rcParams` |
 | 网页下拉框是空的 | 没数据。跑 `python _tools\fetch_desed.py` |
 | 探针没生效（输出 `[fusion]` / `[dsp]`） | 先跑 `_tools\train_classifier.py --train --desed --backbone ced` |
 

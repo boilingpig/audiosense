@@ -34,7 +34,7 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from config import CLASSES, MODELS_DIR, SAMPLE_RATE  # noqa: E402
 
 EVENT_KEYS = ["cry", "quarrel", "impact", "machine",

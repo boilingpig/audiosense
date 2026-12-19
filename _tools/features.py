@@ -21,7 +21,7 @@ matplotlib.use("Agg")  # 不弹窗，直接存图片
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from config import (FEATURE_HOP, FIGS_DIR, FMAX, FMIN, N_FFT, N_MELS,  # noqa: E402
                     SAMPLE_RATE)
 

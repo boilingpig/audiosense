@@ -260,222 +260,125 @@ class StreamingDetector:
 
 
 # ---------------------------------------------------------------- 音频源
-def best_input_device(min_probe_rms=-55.0):
-    """自动挑一个"能真正录到声音"的输入设备。
+def _level(a):
+    return 20 * np.log10(float(np.sqrt(np.mean(np.asarray(a, dtype=np.float64) ** 2))) + 1e-12)
 
-    为什么需要（实测踩到的坑，直接导致"系统什么都不报"）
-    ----------------------------------------------------
-    之前 `mic_blocks(device=None)` 用的是**系统默认设备**，
-    而本机默认设备是「麦克风 (2- Star Y360)」，实测电平只有 **-79 dBFS**
-    ——几乎完全无声。
 
-    后果：服务端每帧 rms = -83 dBFS，所有分类得分全是 0.00，
-    用户看到的现象就是"界面基本不跳、什么都识别不出来"。
-
-    但同一台机器上「麦克风阵列 (Realtek)」有 **-30 dBFS**，差 50 dB！
-
-    所以必须主动探测：逐个设备录 0.6 秒，选电平最高的那个。
-    这比"相信系统默认"可靠得多。
-    """
-    try:
-        import sounddevice as sd
-    except Exception:
-        return None
-
-    candidates = []
+def _input_candidates():
+    """可用的输入设备编号：排除虚拟回环/混音/扬声器/系统映射器。"""
+    import sounddevice as sd
+    out = []
     try:
         for i, dev in enumerate(sd.query_devices()):
             if dev["max_input_channels"] <= 0:
                 continue
             nm = dev["name"].lower()
-            # 跳过虚拟回环/混音设备（它们录的是系统输出，不是房间声音）
             if "立体声混音" in dev["name"] or "stereo mix" in nm:
                 continue
             if "扬声器" in dev["name"] or "output" in nm:
                 continue
-            candidates.append(i)
+            if "映射器" in dev["name"] or "mapper" in nm:
+                continue
+            if "主声音捕获" in dev["name"] or "primary sound" in nm:
+                continue
+            out.append(i)
     except Exception:
-        return None
-
-    best, best_rms = None, -999.0
-    for i in candidates:
-        try:
-            info = sd.query_devices(i, kind="input")
-            native = int(info["default_samplerate"])
-            rec = sd.rec(int(0.6 * native), samplerate=native, channels=1,
-                         device=i, dtype="float32")
-            sd.wait()
-            a = rec.astype(np.float64)
-            # ⚠️ 必须检查数据有效性（实测踩到的坑）：
-            # 本机设备 [26] 会返回 NaN 和 1e36 量级的垃圾值，
-            # 算出来的"电平"是 383.7 dBFS —— 一个不可能的数字。
-            # 第一版没有这层检查，结果自动选择选中了这个坏设备，
-            # 整个识别链路输出全 0。
-            if not np.all(np.isfinite(a)):
-                print(f"[麦克风] 跳过设备 [{i}] {info['name']}：数据含 NaN/Inf")
-                continue
-            peak = float(np.abs(a).max())
-            if peak > 1.5:      # 正常 float32 音频不超过 1.0
-                print(f"[麦克风] 跳过设备 [{i}] {info['name']}："
-                      f"输出异常值 {peak:.1e}")
-                continue
-            rms = float(np.sqrt(np.mean(a ** 2)))
-            db = 20 * np.log10(rms + 1e-12)
-            if db > best_rms:
-                best, best_rms = i, db
-        except Exception:
-            continue
-
-    if best is None:
-        print("[麦克风] 没有可用设备")
-        return None
-    name = sd.query_devices(best)["name"]
-    ok = "OK" if best_rms >= min_probe_rms else "低"
-    print(f"[麦克风] 自动选择设备 [{best}] {name}  "
-          f"探测电平 {best_rms:.1f} dBFS [{ok}]")
-    if best_rms < min_probe_rms:
-        print(f"[警告] 所有设备电平都低于 {min_probe_rms:.0f} dBFS，"
-              f"录音质量可能不足。检查系统麦克风权限/音量。")
-    # 记录探测结果，供 /api/status 展示，方便用户自查
-    _DEVICE_INFO["index"] = best
-    _DEVICE_INFO["name"] = name
-    _DEVICE_INFO["probe_db"] = round(best_rms, 1)
-    return best
+        return []
+    return out
 
 
 def mic_blocks(device=None, blocksize_ms=50):
     """麦克风实时流：yield float32 单声道块。
 
-    device=None 时**自动探测最佳设备**（不再盲用系统默认，
-    实测系统默认设备的电平可能低到 -79 dBFS，导致完全录不到声音）。
+    device=None 时逐个设备开流、测**真实流出电平**（含重采样），取最高的那个。
+    系统默认设备可能只有 -79 dBFS（几乎无声），所以不能盲用默认。
+    实测踩到的坑（都在这里处理）：
+      * 坏设备会返回 NaN / 1e36 垃圾值 → 过滤，否则"电平"算成 383 dBFS 永远排第一；
+      * 流启动初期约 0.35s 是填充空白 → 丢弃后再测；
+      * 有些设备"关掉再开"后只输出数字静音 → 测过的流直接留用，不重新打开；
+      * 选中设备只探测一次，避免两遍探测（先 sd.rec 再开流）带来的重复与不一致。
     """
     import sounddevice as sd
 
-    if device is None:
-        device = best_input_device()
+    cands = [device] if device is not None else _input_candidates()
+    if not cands:
+        raise RuntimeError("没有可用的麦克风设备")
 
-    info = sd.query_devices(device, kind="input")
-    native = int(info["default_samplerate"])
-    q = deque()
+    def open_stream(dev, n_chk=12):
+        """开流并按最终路径取块，返回 (stream, 队列, 电平 dBFS, 采样率)。"""
+        info = sd.query_devices(dev, kind="input")
+        native = int(info["default_samplerate"])
+        _update_resampler(native)
+        q = deque()
 
-    def cb(indata, frames, t, status):
-        if status:
-            print(f"[设备警告] {status}")
-        blk = indata[:, 0].copy()
-        # 运行时数据校验：某些驱动会偶发返回 NaN/溢出值，
-        # 一旦进入模型会让所有后续计算变成 NaN（界面全 0、永不报警）。
-        # 丢弃比"报错退出"更合适——偶发一次不该中断整个演示。
-        if not np.all(np.isfinite(blk)) or np.abs(blk).max() > 1.5:
-            return
-        q.append(blk)
+        def cb(indata, frames, t, status):
+            if status:
+                print(f"[设备警告] {status}")
+            blk = indata[:, 0].copy()
+            if not np.all(np.isfinite(blk)) or np.abs(blk).max() > 1.5:
+                return          # 坏数据直接丢，不让它污染后续计算
+            q.append(blk)
 
-    # ---- 自检必须在"最终生成路径"上做 ----
-    #
-    # ⚠️ 这是本次排查最关键的一课（实测日志）：
-    #
-    #   设备17(48kHz): 自检通过 -56.3dB  →  实时块 -163.7 dBFS  ← 静音
-    #   设备9(44.1kHz): 自检通过 -61.1dB  →  实时块 -62.3 dBFS   ← 正常
-    #
-    # 第一版自检是**另开一条流**测的，测完关掉再开主流程。
-    # 结果某些设备（这里是 48kHz 的那路）"关掉再打开"之后就只输出数字静音，
-    # 而自检测的是前一条流，所以通过——问题被完美掩盖。
-    #
-    # 正确做法：用**真正的生成路径**（含重采样）取块验证，
-    # 验证过的流继续用，不重新打开。
-    def _level(a):
-        return 20 * np.log10(float(np.sqrt(np.mean(np.asarray(a, dtype=np.float64) ** 2))) + 1e-12)
-
-    def _probe(dev, n_chk=20):
-        """打开设备，走完整路径取块；返回 (stream, buf, ok)。
-
-        ⚠️ 这里有两个实测踩到的坑，都导致了"自检通过但实际静音"：
-        1. 流刚启动时的前几个块可能是**填充的空白**（全零），
-           必须先丢弃再采样。
-        2. 每 20ms 就把队列里所有块取空，会把启动瞬间的空白块
-           和正常块混在一起；应该只保留最后读到的块。
-        """
-        info2 = sd.query_devices(dev, kind="input")
-        nat2 = int(info2["default_samplerate"])
-        _update_resampler(nat2)
-        q.clear()
-        st = sd.InputStream(samplerate=nat2, channels=1, dtype="float32",
+        st = sd.InputStream(samplerate=native, channels=1, dtype="float32",
                             device=dev, callback=cb, blocksize=0)
         st.start()
-        # 第一坑：丢掉启动初期约 0.35 秒的填充数据
-        time.sleep(0.35)
+        time.sleep(0.35)        # 丢掉启动初期的填充块
         q.clear()
         buf = []
-        deadline = time.time() + 1.5
+        deadline = time.time() + 1.0
         while len(buf) < n_chk and time.time() < deadline:
             time.sleep(0.03)
             latest = None
-            while q:                       # 只保留最后一个块，避免堆积旧数据
+            while q:            # 只留最后一块，避免堆积旧数据
                 latest = q.popleft()
             if latest is None:
                 continue
             b = latest
             if _RES["fn"] is not None:
                 b = _RES["fn"](b, _RES["up"], _RES["down"]).astype(np.float32)
-            if not np.all(np.isfinite(b)):
-                continue
-            buf.append(b)
-        if not buf:
-            st.stop(); st.close()
-            return None, [], False
-        lv = _level(np.concatenate(buf))
-        print(f"[麦克风] 设备 [{dev}] 实际流出电平 {lv:.1f} dBFS "
-              f"（{len(buf)} 块，块长 {buf[0].size}）")
-        if lv > -95.0:
-            return st, [], True         # 不再重复使用探测缓冲，避免拼接口感
-        st.stop(); st.close()
-        return None, [], False
+            if np.all(np.isfinite(b)):
+                buf.append(b)
+        lv = _level(np.concatenate(buf)) if buf else -999.0
+        print(f"[麦克风] 设备 [{dev}] {info['name']}  实际流出电平 {lv:.1f} dBFS"
+              f"（{len(buf)} 块）")
+        return st, q, lv, native
 
-    cand_list = [device]
-    try:
-        for i, dev in enumerate(sd.query_devices()):
-            if i != device and dev["max_input_channels"] > 0:
-                cand_list.append(i)
-    except Exception:
-        pass
-
-    stream = None
-    prebuf = []
-    chosen = None
-    for cand in cand_list[:8]:
+    best = None                 # (电平, 设备号, stream, 队列, 采样率)
+    for dev in cands:
         try:
-            print(f"[麦克风] 尝试设备 [{cand}] "
-                  f"{sd.query_devices(cand)['name']}")
-            st, buf, ok = _probe(cand)
-            if ok:
-                stream, prebuf, chosen = st, buf, cand
-                break
-            print(f"[麦克风] 设备 [{cand}] 实际无声音，换下一个")
+            st, q, lv, native = open_stream(dev)
         except Exception as exc:
-            print(f"[麦克风] 设备 [{cand}] 不可用：{type(exc).__name__}")
+            print(f"[麦克风] 设备 [{dev}] 不可用：{type(exc).__name__}")
             continue
+        if best is not None and lv <= best[0]:
+            st.stop(); st.close()
+            continue
+        if best is not None:
+            best[2].stop(); best[2].close()
+        best = (lv, dev, st, q, native)
+        if lv >= -45.0:         # 电平已经很好，不必再试后面的设备
+            break
 
-    if stream is None:
-        print("[麦克风] 没有可用设备，实时识别无法工作")
+    if best is None:
         raise RuntimeError("没有可用的麦克风设备")
-
-    info = sd.query_devices(chosen, kind="input")
-    native = int(info["default_samplerate"])
+    lv, chosen, stream, q, native = best
     _update_resampler(native)
+    info = sd.query_devices(chosen, kind="input")
     _DEVICE_INFO["index"] = chosen
     _DEVICE_INFO["name"] = info["name"]
+    _DEVICE_INFO["probe_db"] = round(lv, 1)
+    if lv < -55.0:
+        print(f"[警告] 最高电平仅 {lv:.1f} dBFS，录音质量可能不足，检查麦克风权限/音量")
     print(f"[麦克风] 最终使用 [{chosen}] {info['name']}  {native}Hz")
 
     with stream:
-        # 先吐出探测阶段已读到的块（不丢数据）
-        for b in prebuf:
-            yield b
+        q.clear()               # 探测期间积压的块不要了，从当前开始
         while True:
             while not q:
                 time.sleep(0.02)
             block = q.popleft()
             if _RES["fn"] is not None:
                 block = _RES["fn"](block, _RES["up"], _RES["down"]).astype(np.float32)
-            yield block
             yield block
 
 

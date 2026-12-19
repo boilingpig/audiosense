@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from config import (CLASSES, HOP_SEC, PROCESSED_DIR, RAW_DIR,  # noqa: E402
                     SAMPLE_RATE, SILENCE_DBFS, WIN_SEC)
 
