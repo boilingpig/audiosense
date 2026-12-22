@@ -195,6 +195,7 @@ class StreamingDetector:
             }
             # 环境自校准：像当前底噪的窗压制 machine/water 等持续类
             profile = calibration.get_active_profile()
+            self.policy.profile = profile      # 让实时流与离线共用自适应门限
             if profile:
                 frame, ambient_like = calibration.apply_to_frame(frame, profile)
             else:

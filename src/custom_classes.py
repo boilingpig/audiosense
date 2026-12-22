@@ -223,29 +223,53 @@ def score(emb):
     return {m["key"]: float(s) for m, s in zip(meta, sims)}
 
 
-# ---- 基础类（PANNs 嵌入下的 cry/quarrel/impact/machine/none）质心，用于相对判断 ----
-BASE_CENT_PATH = MODELS_DIR / "base_centroids.npy"
-BASE_NAMES = ["cry", "quarrel", "impact", "machine", "none"]
+# ---- 基础类质心（用于相对判断）：按嵌入维度选择对应文件 ----
+# CED 768 维：9 类（8 事件 + none）；PANNs 2048 维：5 类（旧对照）
+BASE_CENT_FILES = {
+    768: MODELS_DIR / "base_centroids_ced.npy",
+    2048: MODELS_DIR / "base_centroids.npy",
+}
+BASE_CENT_PATH = BASE_CENT_FILES[2048]     # 兼容旧引用
+_BASE_CACHE = {}
+
+
+def _base_centroids(dim: int):
+    if dim in _BASE_CACHE:
+        return _BASE_CACHE[dim]
+    arr = None
+    path = BASE_CENT_FILES.get(int(dim))
+    if path is not None and path.exists():
+        try:
+            a = np.load(path).astype(np.float32)
+            if a.ndim == 2 and a.shape[1] == int(dim):
+                arr = a
+        except Exception:
+            arr = None
+    _BASE_CACHE[int(dim)] = arr
+    return arr
+
+
+def relative_margin() -> float:
+    """自定义类必须比最像的基础类还像多少（余弦相似度余量），见 rules.json。"""
+    try:
+        import policy
+        cfg, _ = policy.load_config()
+        return float((cfg.get("custom") or {}).get("relative_margin", 0.003))
+    except Exception:
+        return 0.003
 
 
 def score_relative(emb):
     """返回 (自定义类相似度 {key: sim}, 基础类最大相似度 float)。
 
-    实测发现：只用绝对阈值分不开（不同类相似度也能到 0.6~0.7），
-    必须相对判断——新类必须比"最像的基础类"还像，才算命中新类。
-    基础类质心只对相同维度的嵌入有效；维度不匹配（如默认 CED 768 维）时
-    base_max=0，退化为只看绝对阈值。
+    CED 嵌入有明显各向异性：任意两段音频余弦相似度都在 0.95~0.98，
+    绝对阈值区分不开，必须相对判断——新类必须比"最像的基础类"还像，才算命中。
+    基础类质心按嵌入维度加载（CED 768 / PANNs 2048），维度不匹配时 base_max=0。
     """
     meta, cents = _load()
     e = _norm(np.asarray(emb, dtype=np.float32).reshape(1, -1))[0]
-    base_max = 0.0
-    if BASE_CENT_PATH.exists():
-        try:
-            base = np.load(BASE_CENT_PATH).astype(np.float32)
-            if base.ndim == 2 and base.shape[1] == e.shape[0]:
-                base_max = float(np.max(base @ e))
-        except Exception:
-            pass
+    base = _base_centroids(int(e.shape[0]))
+    base_max = float(np.max(base @ e)) if base is not None else 0.0
     sims = {}
     if meta and len(cents) and cents.shape[1] == e.shape[0]:
         sims = {m["key"]: float(s) for m, s in zip(meta, cents @ e)}

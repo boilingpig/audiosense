@@ -47,7 +47,7 @@ DEFAULT_CONFIG = {
     "calibration": {
         "similarity_threshold": 0.97,
         "level_margin_db": 4.0,
-        "rms_margin_db": 6.0,
+        "rms_margin_db": -6.0,
         "suppress_factor": 0.15,
         "suppress_classes": ["machine", "water"],
     },
@@ -59,6 +59,7 @@ DEFAULT_CONFIG = {
             "hold_seconds": 6.0,
         }
     },
+    "custom": {"relative_margin": 0.003},
     "transient_keys": ["impact", "glass", "knock"],
     "classes": {
         "cry": {"threshold": 0.80, "exit_threshold": 0.60, "min_duration": 1.5,
@@ -291,11 +292,15 @@ class PolicyEngine:
     # ---------------- 门控 ----------------
     def _effective_min_rms(self, rule):
         v = rule.get("min_rms_db")
+        if v is None:
+            return None          # 自定义类不套用环境自适应响度门限
         if self.profile:
             base = self.profile.get("rms_db_median")
             if base is not None:
-                adaptive = float(base) + float(self.cal_cfg.get("rms_margin_db", 6.0))
-                v = adaptive if v is None else max(float(v), adaptive)
+                # 只要求事件不比房间底噪低太多（默认允许比底噪低 6dB），
+                # 不能抬高到底噪之上，否则比底噪稍轻的真实事件会被全部挡掉。
+                adaptive = float(base) + float(self.cal_cfg.get("rms_margin_db", -6.0))
+                v = max(float(v), adaptive)
         return v
 
     def _gate(self, feat, rule, ambient_like, key):

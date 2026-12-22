@@ -469,20 +469,20 @@ def classify(y, sr=SAMPLE_RATE, backbone=None, label_map=None,
                 if cc.has_classes():
                     c_sims, base_max = cc.score_relative(emb)
                     c_rules = cc.rules()
+                    margin = cc.relative_margin()
                     hit = {}
                     for k, s in c_sims.items():
                         thr = float(c_rules.get(k, {}).get("threshold", 0.7))
-                        # 两个条件：够像（绝对阈值），且比最像的基础类还像（相对判断）
-                        if s >= thr and s >= base_max:
+                        # 两个条件：够像（绝对阈值），且比最像的基础类还像（相对判断 + 余量）
+                        if s >= thr and s >= base_max + margin:
                             hit[k] = s
                     for k in c_sims:
                         scores[k] = 0.0
                     if hit:
                         best_k = max(hit, key=hit.get)
                         best_s = hit[best_k]
-                        # 用户教过的新类优先：压掉基础类的得分，避免同一段声音被报成两类
-                        for k in EVENT_KEYS:
-                            scores[k] = min(scores[k], 0.30 * (1.0 - best_s))
+                        # 只增加自定义类得分，不再压制基础类：
+                        # 否则新类一旦命中，其余 8 类会全部归零（"别的都不反应了"）
                         scores[best_k] = best_s
                         info["custom_hit"] = {best_k: round(best_s, 3)}
                         info["mode"] = "custom"
