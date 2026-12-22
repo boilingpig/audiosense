@@ -703,6 +703,8 @@ def main():
                     help="回放循环")
     ap.add_argument("--device", type=int, default=None,
                     help="麦克风设备号（见 python src/record.py list）")
+    ap.add_argument("--mic", action="store_true",
+                    help="启动时自动打开麦克风（默认空闲，等网页里点「麦克风」再开）")
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--fallback-only", action="store_true")
     ap.add_argument("--backbone", default=BACKBONE, choices=["ced", "panns"],
@@ -727,8 +729,10 @@ def main():
         if args.replay:
             SESSION.start("replay", RAW_DIR / args.replay if not Path(args.replay).is_absolute()
                           else Path(args.replay), loop=args.loop, speed=args.speed)
-        else:
+        elif args.mic:
             SESSION.start("mic")
+        else:
+            print("[音源] 默认空闲：请在网页点击「麦克风」或「回放文件」开始检测")
     except Exception as exc:
         print(f"[启动音源失败] {exc}")
 

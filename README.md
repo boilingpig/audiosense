@@ -80,11 +80,14 @@ python _tools\fetch_desed.py
 # 4) 交付前自检（15 项应全绿）
 python tests\regression.py
 
-# 5) 启动服务
+# 5) 启动服务（默认空闲，不占用麦克风/摄像头）
 python src\server.py                     # 或直接双击 start.bat
+python src\server.py --mic               # 如希望启动即打开麦克风
 ```
 
-浏览器打开 `http://127.0.0.1:8000`。停止服务：`Ctrl+C` 或双击 `stop.bat`。
+浏览器打开 `http://127.0.0.1:8000`，在页面顶部点击「麦克风」或「回放文件」才开始检测。停止服务：`Ctrl+C` 或双击 `stop.bat`。
+
+> 自动选择麦克风时会跳过摄像头/虚拟回环/混音设备（USB 摄像头自带麦克风被打开可能点亮摄像头指示灯）；如仍有设备需要排除，可设置环境变量 `AUDIOSENSE_MIC_EXCLUDE="关键词1,关键词2"`，或用 `--device N` 指定设备。
 
 > 没下载 DESED 也能演示：页面素材下拉框同时扫描 `data/raw`（自录）和 `data/esc50`；也可以直接在页面底部上传一段录音识别。
 

@@ -10,6 +10,7 @@
     python src/stream.py --replay data/raw/cry_02.wav
 """
 import argparse
+import os
 import time
 from collections import deque
 from pathlib import Path
@@ -265,22 +266,36 @@ def _level(a):
     return 20 * np.log10(float(np.sqrt(np.mean(np.asarray(a, dtype=np.float64) ** 2))) + 1e-12)
 
 
+# 自动选择麦克风时要跳过的设备关键词：
+#   * 摄像头/视频设备：USB 摄像头常自带麦克风，打开它的音频输入可能顺带点亮摄像头指示灯
+#   * 虚拟回环/混音/扬声器/系统映射器
+# 可用环境变量 AUDIOSENSE_MIC_EXCLUDE="关键词1,关键词2" 追加排除项。
+_MIC_EXCLUDE_KEYWORDS = (
+    "camera", "webcam", "摄像头", "摄像", "video", "capture", "obs", "y360",
+    "virtual", "虚拟", "loopback", "回环",
+    "立体声混音", "stereo mix", "扬声器", "output",
+    "映射器", "mapper", "主声音捕获", "primary sound",
+)
+
+
+def _mic_exclude_keywords():
+    extra = os.environ.get("AUDIOSENSE_MIC_EXCLUDE", "")
+    return tuple(_MIC_EXCLUDE_KEYWORDS) + tuple(
+        s.strip().lower() for s in extra.split(",") if s.strip())
+
+
 def _input_candidates():
-    """可用的输入设备编号：排除虚拟回环/混音/扬声器/系统映射器。"""
+    """可用的输入设备编号：排除摄像头/虚拟回环/混音/扬声器/系统映射器。"""
     import sounddevice as sd
+    exclude = _mic_exclude_keywords()
     out = []
     try:
         for i, dev in enumerate(sd.query_devices()):
             if dev["max_input_channels"] <= 0:
                 continue
-            nm = dev["name"].lower()
-            if "立体声混音" in dev["name"] or "stereo mix" in nm:
-                continue
-            if "扬声器" in dev["name"] or "output" in nm:
-                continue
-            if "映射器" in dev["name"] or "mapper" in nm:
-                continue
-            if "主声音捕获" in dev["name"] or "primary sound" in nm:
+            name = dev["name"]
+            nm = name.lower()
+            if any(k in nm or k in name for k in exclude):
                 continue
             out.append(i)
     except Exception:
