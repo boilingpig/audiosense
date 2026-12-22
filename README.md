@@ -260,6 +260,12 @@ python src\server.py --port 8010 --backbone panns
 **环境自校准（`src/calibration.py`）**：网页「学习当前环境」录 8 秒底噪（或指定音频文件），提取 16 个对数频带分布与环境电平画像，存到 `data/profiles/`；实时检测时与底噪画像做余弦相似度，像底噪的窗压制 machine/water 得分，并抬高各类 `min_rms_db` 自适应门限。
 接口：`GET /api/calibration`、`POST /api/calibrate`、`POST /api/calibration/activate`、`POST /api/calibration/delete`、`GET /api/rules`、`POST /api/rules/reload`。
 
+**SQLite 事件库与告警聚合（`src/storage.py`）**：
+- `data/audiosense.db`：`sessions` / `events` / `incidents` 三张表，带类型、时间、会话索引；首次使用自动迁移旧 `events_archive.jsonl`
+- **事件聚合**：同类型、同会话、间隔 ≤ 30 秒的事件合并为一次 `incident`（次数、总时长、峰值得分、起止时间），用于折叠告警风暴
+- 网页「事件查询与告警聚合」面板支持按类型/等级/时间筛选、分页明细、聚合列表、一键导出 CSV
+- 接口：`GET /api/events/query`（分页筛选）、`GET /api/incidents`、`GET /api/export/events.csv`；原有 `/api/stats`、`/api/timeline`、`/api/history` 保持兼容但底层已切到 SQLite
+
 ### 阶段 5：评测
 
 ```powershell

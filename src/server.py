@@ -22,7 +22,7 @@ import uvicorn
 from fastapi import (FastAPI, File, Form, UploadFile, WebSocket,
                      WebSocketDisconnect)
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel
 
 from backbones import load_backbone
@@ -35,6 +35,7 @@ from stream import StreamingDetector, file_blocks, mic_blocks
 import archive
 import calibration
 import policy
+import storage
 
 MAX_UPLOAD_MB = 30          # 上传大小上限
 MAX_UPLOAD_SEC = 60.0       # 上传音频时长上限（再长就是批量分析，不该走这个接口）
@@ -85,26 +86,28 @@ class Session:
         self.stop_event = None
         self.kind = "idle"          # mic / replay / idle
         self.file = None
+        self.session_id = None
 
     # ---------------- 生命周期 ----------------
     def start(self, kind, path=None, loop=False, speed=1.0):
         with self._lock:
             self._stop_locked()
+            if kind == "replay" and (not path or not Path(path).exists()):
+                raise FileNotFoundError(f"找不到音频文件：{path}")
             det = StreamingDetector(MODEL["backbone"], MODEL["label_map"],
                                     force_fallback=MODEL["force_fallback"],
                                     backbone_kind=MODEL["backbone_kind"])
             stop = threading.Event()
             if kind == "replay":
-                if not path or not Path(path).exists():
-                    raise FileNotFoundError(f"找不到音频文件：{path}")
                 src = file_blocks(path, speed, loop=loop)
             else:
                 src = mic_blocks(device=MODEL.get("device"))
+            self.kind = kind
+            self.file = Path(path).name if path else None
+            self.session_id = storage.create_session(self.kind, self.file)
             th = threading.Thread(target=self._worker, args=(src, stop, det),
                                   daemon=True)
             self.detector, self.stop_event, self.thread = det, stop, th
-            self.kind = kind
-            self.file = Path(path).name if path else None
             th.start()
             HUB.publish({"type": "mode", "kind": self.kind, "file": self.file,
                          "mode": MODEL["cn"], "events": []})
@@ -115,7 +118,13 @@ class Session:
             self.stop_event.set()
         if self.thread is not None and self.thread.is_alive():
             self.thread.join(timeout=1.5)
+        if self.session_id is not None:
+            try:
+                storage.close_session(self.session_id)
+            except Exception:
+                pass
         self.detector, self.thread, self.stop_event = None, None, None
+        self.session_id = None
         self.kind, self.file = "idle", None
 
     def stop(self):
@@ -126,6 +135,7 @@ class Session:
 
     # ---------------- 检测线程 ----------------
     def _worker(self, src, stop, det):
+        sid = self.session_id
         try:
             for block in src:
                 if stop.is_set():
@@ -137,7 +147,7 @@ class Session:
                     HUB.publish({"type": "event", "event": evt})
                     # 落盘归档：服务重启后历史还在，且能出统计
                     archive.append({**evt, "source": self.kind,
-                                    "file": self.file})
+                                    "file": self.file, "session_id": sid})
                     print(f"[事件] {evt['start']:.2f}s  {evt['label']}  "
                           f"得分 {evt['score']}  等级 {evt['level']}")
         except Exception as exc:
@@ -565,11 +575,39 @@ async def custom_remove(req: CustomNameReq):
     return {"ok": ok, "error": None if ok else "没有这个类别"}
 
 
+@app.get("/api/events/query")
+async def query_events(type: str | None = None, level: str | None = None,
+                       since: str | None = None, until: str | None = None,
+                       page: int = 1, page_size: int = 50, order: str = "desc"):
+    """事件明细查询：按类型/等级/时间筛选 + 分页。"""
+    return storage.query_events(type=type, level=level, since=since, until=until,
+                                page=page, page_size=page_size, order=order)
+
+
+@app.get("/api/incidents")
+async def incidents(limit: int = 50, type: str | None = None,
+                    since: str | None = None):
+    """告警聚合列表：同类型 30 秒内的事件合并为一次 incident。"""
+    rows = storage.query_incidents(limit=max(1, min(limit, 500)),
+                                   type=type, since=since)
+    return {"incidents": rows, "count": len(rows)}
+
+
+@app.get("/api/export/events.csv")
+async def export_events_csv(type: str | None = None, level: str | None = None,
+                            since: str | None = None, until: str | None = None):
+    """按当前筛选条件导出事件明细 CSV。"""
+    text = storage.export_events_csv(type=type, level=level, since=since, until=until)
+    fname = f"audiosense_events_{time.strftime('%Y%m%d_%H%M%S')}.csv"
+    return Response(content=text, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{fname}"'})
+
+
 @app.get("/api/stats")
 async def stats(hours: int = 24):
     """历史事件统计：按类、按小时、按级别。
 
-    数据来自落盘归档（data/events_archive.jsonl），所以**服务重启后历史仍在**。
+    数据来自 SQLite 事件库（data/audiosense.db），**服务重启后历史仍在**。
     """
     return archive.stats(hours=max(1, min(hours, 24 * 30)))
 

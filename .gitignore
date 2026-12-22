@@ -49,6 +49,8 @@ data/_frame_shards/
 data/uploads/
 # 环境自校准画像（运行时产物）
 data/profiles/
+# SQLite 事件库（含 WAL/SHM）
+data/audiosense.db*
 # 切片与嵌入缓存
 data/processed/
 data/_selftest/

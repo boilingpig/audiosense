@@ -738,8 +738,40 @@
         </div>
       </div>
       <p class="meter-note" style="margin-top:14px">
-        数据来自本地归档 <span class="tag">data/events_archive.jsonl</span>，服务重启后仍在。
+        数据来自本地事件库 <span class="tag">data/audiosense.db（SQLite）</span>，服务重启后仍在。
       </p>
+    </section>
+
+    <section class="card" style="grid-column: 1 / -1;" id="queryCard">
+      <div class="card-head">
+        <h2>事件查询与告警聚合</h2>
+        <span class="meta" id="queryMeta">—</span>
+      </div>
+      <div class="io-row">
+        <label class="vh" for="qType">事件类型</label>
+        <select id="qType"><option value="">全部类型</option></select>
+        <label class="vh" for="qLevel">告警等级</label>
+        <select id="qLevel">
+          <option value="">全部等级</option>
+          <option value="critical">紧急</option>
+          <option value="warning">警告</option>
+          <option value="info">提示</option>
+        </select>
+        <label class="vh" for="qRange">时间范围</label>
+        <select id="qRange">
+          <option value="1">最近 1 小时</option>
+          <option value="24" selected>最近 24 小时</option>
+          <option value="168">最近 7 天</option>
+          <option value="0">全部</option>
+        </select>
+        <button type="button" class="btn" id="qBtn">查询</button>
+        <button type="button" class="btn ghost" id="qExportBtn">导出 CSV</button>
+        <span class="msg" id="qMsg"></span>
+      </div>
+      <div class="stat-label" style="margin-top:14px">告警聚合（同类型 30 秒内合并为一次事件）</div>
+      <div class="counts" id="incidentList"></div>
+      <div class="stat-label" style="margin-top:14px">事件明细</div>
+      <div class="log" id="eventRows" style="max-height:340px"></div>
     </section>
 
   </div>
@@ -1337,6 +1369,119 @@ $("upBtn").addEventListener("click", uploadClip);
 $("customBtn").addEventListener("click", registerCustom);
 
 /* ================================================================
+   事件查询 / 告警聚合 / CSV 导出
+   ================================================================ */
+function localIso(d) {
+  const p = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
+    "T" + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+
+function queryFilters() {
+  const hours = Number($("qRange").value || 0);
+  const f = {};
+  if ($("qType").value) f.type = $("qType").value;
+  if ($("qLevel").value) f.level = $("qLevel").value;
+  if (hours > 0) f.since = localIso(new Date(Date.now() - hours * 3600 * 1000));
+  return f;
+}
+
+function refreshQueryTypes() {
+  const sel = $("qType");
+  const cur = sel.value;
+  const opts = ['<option value="">全部类型</option>'];
+  for (const k of KEYS) {
+    const cfg = TYPES[k] || {};
+    opts.push('<option value="' + k + '">' + (cfg.name || k) + "</option>");
+  }
+  sel.innerHTML = opts.join("");
+  sel.value = cur;
+}
+
+function renderQueryRow(e) {
+  const cfg = TYPES[e.type] || {
+    name: e.label || e.type, color: e.color || "#949ca6",
+    tint: "rgba(148,156,166,.12)", icon: "?",
+  };
+  const [lvBg, lvFg] = LEVEL_COLOR[e.level] || LEVEL_COLOR.info;
+  const el = document.createElement("div");
+  el.className = "item";
+  el.innerHTML =
+    '<span class="badge" style="background:' + cfg.tint + ";color:" + cfg.color + '">' +
+      (cfg.icon || "?") + "</span>" +
+    '<span class="item-main"><span class="item-name">' + (e.label || cfg.name) +
+      '<span class="lvl" style="background:' + lvBg + ";color:" + lvFg + '">' +
+        (LEVEL_CN[e.level] || e.level || "提示") + "</span></span>" +
+      '<span class="item-sub">' + (e.wall_time || "") + " · 得分 " +
+        Number(e.score || 0).toFixed(2) +
+        (e.duration != null ? " · " + Number(e.duration).toFixed(1) + " s" : "") +
+        (e.file ? " · " + e.file : "") +
+      "</span></span>";
+  return el;
+}
+
+async function loadIncidents() {
+  try {
+    const f = queryFilters();
+    const qs = new URLSearchParams();
+    if (f.type) qs.set("type", f.type);
+    if (f.since) qs.set("since", f.since);
+    qs.set("limit", "20");
+    const j = await (await fetch("/api/incidents?" + qs.toString())).json();
+    const box = $("incidentList");
+    box.innerHTML = "";
+    for (const inc of j.incidents || []) {
+      const cfg = TYPES[inc.type] || { name: inc.label || inc.type, color: inc.color || "#64748b" };
+      const chip = document.createElement("span");
+      chip.className = "count";
+      chip.innerHTML = '<i class="dot" style="background:' + cfg.color + '"></i>' +
+        (inc.label || cfg.name) + " <b>×" + inc.count + "</b> 峰值 " +
+        Number(inc.peak_score || 0).toFixed(2) +
+        ' <span style="color:var(--text-3)">' + String(inc.start_wall || "").slice(11, 19) +
+        "–" + String(inc.end_wall || "").slice(11, 19) + "</span>";
+      box.appendChild(chip);
+    }
+    if (!(j.incidents || []).length) {
+      box.innerHTML = '<span class="msg">该条件下暂无告警聚合</span>';
+    }
+  } catch (err) { /* 忽略 */ }
+}
+
+async function runQuery() {
+  refreshQueryTypes();
+  const f = queryFilters();
+  const qs = new URLSearchParams();
+  Object.entries(f).forEach(([k, v]) => qs.set(k, v));
+  qs.set("page", "1");
+  qs.set("page_size", "50");
+  $("qMsg").textContent = "查询中…";
+  try {
+    const j = await (await fetch("/api/events/query?" + qs.toString())).json();
+    const box = $("eventRows");
+    box.innerHTML = "";
+    for (const e of j.items || []) box.appendChild(renderQueryRow(e));
+    if (!(j.items || []).length) {
+      box.innerHTML = '<div class="empty">该条件下没有事件</div>';
+    }
+    $("queryMeta").textContent = "共 " + j.total + " 条 · 第 " + j.page + "/" + j.pages + " 页";
+    $("qMsg").textContent = "";
+    await loadIncidents();
+  } catch (err) {
+    $("qMsg").textContent = "查询失败：" + err.message;
+  }
+}
+
+function exportQueryCsv() {
+  const f = queryFilters();
+  const qs = new URLSearchParams();
+  Object.entries(f).forEach(([k, v]) => qs.set(k, v));
+  window.open("/api/export/events.csv?" + qs.toString(), "_blank");
+}
+
+$("qBtn").addEventListener("click", runQuery);
+$("qExportBtn").addEventListener("click", exportQueryCsv);
+
+/* ================================================================
    环境自校准（学习宿舍底噪画像）
    ================================================================ */
 async function loadCalibration() {
@@ -1467,6 +1612,7 @@ function connect() {
       refreshCounts();
       draw();
       scheduleStatsRefresh();
+      scheduleQueryRefresh();
     }
   });
 
@@ -1515,6 +1661,15 @@ function scheduleStatsRefresh() {
   }, 3000);
 }
 
+let queryTimer = null;
+function scheduleQueryRefresh() {
+  if (queryTimer) return;
+  queryTimer = setTimeout(() => {
+    queryTimer = null;
+    runQuery();
+  }, 3000);
+}
+
 setInterval(() => {
   $("clock").textContent = new Date().toLocaleTimeString("zh-CN", {
     hour: "2-digit", minute: "2-digit", hour12: false,
@@ -1530,6 +1685,8 @@ loadCalibration();
 loadStatus();
 loadSources();
 loadStats();
+refreshQueryTypes();
+runQuery();
 connect();
 </script>
 </body>

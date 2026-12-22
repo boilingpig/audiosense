@@ -203,6 +203,49 @@ def t_calibration():
     return f"画像窗数={prof['windows']} ambient={amb} 压制后={nf['scores']}"
 
 
+def t_storage():
+    """SQLite 事件库：写入、告警聚合（30s 内合并）、筛选分页、CSV 导出、统计、清空。"""
+    import shutil
+    from datetime import datetime, timedelta
+
+    import storage
+
+    old_db = storage.DB_PATH
+    tmpdir = ROOT / "data" / "_test_storage"
+    tmpdir.mkdir(parents=True, exist_ok=True)
+    storage.DB_PATH = tmpdir / "test.db"
+    storage.init_db(force=True)
+    try:
+        sid = storage.create_session("replay", "x.wav")
+        now = datetime.now()
+        base = {"session_id": sid, "type": "machine", "label": "机器异响",
+                "level": "warning", "score": 0.9, "start": 1.0, "end": 2.0,
+                "duration": 1.0, "source": "replay", "file": "x.wav"}
+        t0 = now.isoformat(timespec="seconds")
+        t1 = (now + timedelta(seconds=5)).isoformat(timespec="seconds")
+        t2 = (now + timedelta(seconds=60)).isoformat(timespec="seconds")
+        storage.append_event({**base, "wall_time": t0})
+        storage.append_event({**base, "wall_time": t1, "score": 0.95})
+        storage.append_event({**base, "wall_time": t2, "score": 0.8})
+        inc = storage.query_incidents(limit=10)
+        assert len(inc) == 2, f"应聚合为 2 次告警，实际 {inc}"
+        assert inc[1]["count"] == 2 and abs(inc[1]["peak_score"] - 0.95) < 1e-6
+        q = storage.query_events(type="machine", page=1, page_size=2)
+        assert q["total"] == 3 and len(q["items"]) == 2 and q["pages"] == 2, q
+        csv_text = storage.export_events_csv(type="machine")
+        assert "wall_time" in csv_text and csv_text.count("\n") >= 4
+        st = storage.stats(hours=24)
+        assert st["total"] == 3 and st["by_type"]["machine"] == 3, st
+        storage.clear()
+        assert storage.query_events()["total"] == 0
+        return f"聚合={len(inc)} 分页=2/2 CSV/统计/清空 OK"
+    finally:
+        storage.close_session(sid)
+        storage.DB_PATH = old_db
+        storage.init_db(force=True)
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
 def t_desed_data():
     """数据完整性：修正后不应有标注越界或静音片段。"""
     import soundfile as sf
@@ -302,6 +345,7 @@ def main():
     check("pipeline 端到端", t_pipeline)
     check("策略引擎（状态机/投票）", t_policy_engine)
     check("环境自校准画像", t_calibration)
+    check("SQLite 事件库与聚合", t_storage)
 
     check("DESED 数据完整性", t_desed_data)
     check("评测指标自洽性", t_eval_metrics)

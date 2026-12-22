@@ -50,6 +50,11 @@
     "detail": "画像窗数=11 ambient=True 压制后={'machine': 0.135, 'water': 0.12}"
   },
   {
+    "name": "SQLite 事件库与聚合",
+    "status": "PASS",
+    "detail": "聚合=2 分页=2/2 CSV/统计/清空 OK"
+  },
+  {
     "name": "DESED 数据完整性",
     "status": "PASS",
     "detail": "374 clip / 776 事件 / 99% 为完整 10s"
