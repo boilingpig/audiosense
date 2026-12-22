@@ -25,40 +25,12 @@ from backbones import load_backbone  # noqa: E402
 from config import (BACKBONE, CLASSES, HOP_SEC, REPORTS_DIR,  # noqa: E402
                     SAMPLE_RATE, WIN_SEC)
 from infer import EVENT_KEYS, classify, resolve_map  # noqa: E402
+from calibration import apply_to_frame, get_active_profile  # noqa: E402
+from policy import PolicyEngine, class_rules, label_for, rule_for  # noqa: E402
 
-# 判定规则表：阈值、最短持续时间、冷却时间、告警等级。
-# 由 _tools/tune_pipeline.py 在 holdout 录音上坐标下降搜出（F1 0.664→0.802，
-# 误报文件率 12.5%→0%）；刻意选高精确率，监测场景里频繁误报比偶尔漏报更糟。
-RULES = {
-    "cry":     {"threshold": 0.80, "min_duration": 1.5, "cooldown": 8.0,
-                "level": "info",     "min_rms_db": -50.0},
-    # 激烈人声：普通说话得分 0.6~0.9、杂音 p99=0.92，故阈值 0.92 + 持续 2s
-    "quarrel": {"threshold": 0.92, "min_duration": 2.0, "cooldown": 15.0,
-                "level": "warning",  "min_rms_db": -45.0},
-    # 瞬态类：max_peaks 限制单段最多报几次，避免一记撞击被反复检出
-    "impact":  {"threshold": 0.60, "min_duration": 0.4, "cooldown": 1.0,
-                "level": "critical", "min_transient": 15.0,
-                "peak_gate": -45.0, "min_gap": 0.25, "max_peaks": 2},
-    # 机器异响：杂音 p99=0.75，阈值 0.80 留余量
-    "machine": {"threshold": 0.80, "min_duration": 2.0, "cooldown": 20.0,
-                "level": "warning"},
-    "glass":   {"threshold": 0.80, "min_duration": 0.3, "cooldown": 3.0,
-                "level": "critical", "min_transient": 12.0,
-                "peak_gate": -42.0, "min_gap": 0.70, "max_peaks": 2},
-    # 警报声：杂音 p99=0.44
-    "alarm":   {"threshold": 0.80, "min_duration": 0.5, "cooldown": 25.0,
-                "level": "critical", "min_rms_db": -55.0},
-    "knock":   {"threshold": 0.80, "min_duration": 0.2, "cooldown": 2.0,
-                "level": "info",     "min_transient": 10.0,
-                "peak_gate": -40.0, "min_gap": 1.00, "max_peaks": 2},
-    # 水声：max_gap 4（滴水声能量断续，间隙常达 3 窗）。
-    # v6 针对宿舍静音误报加严：min_rms_db=-52（底噪频谱与水流相似，模型会给
-    # 0.75~1.00）；max_transient=20（拍桌 31.5、真实水声 11.6）；
-    # min_duration=3.0（挡掉 1 秒左右的偶发杂音）。
-    "water":   {"threshold": 0.75, "min_duration": 3.0, "cooldown": 30.0,
-                "level": "info",     "min_rms_db": -52.0, "max_gap": 4,
-                "max_transient": 20.0},
-}
+# 判定规则外置在 config/rules.json（支持热加载）。
+# RULES 保留导入时的快照，供旧脚本/展示读取；判定逻辑一律走 PolicyEngine。
+RULES = class_rules()
 
 # 哪些类走"逐峰检测"（瞬态），哪些走"连续命中"（持续型）
 TRANSIENT_KEYS = ["impact", "glass", "knock"]
@@ -97,9 +69,9 @@ def detect_transients(frames, key, sensitivity=1.0, y=None, sr=SAMPLE_RATE):
     """瞬态类事件（撞击/玻璃破碎/敲门）的逐峰检测。
 
     瞬态只影响一两个窗口，用"连续命中"会漏掉或合并（实测拍 18 下只报 1 个）；
-    glass / knock 与 impact 共用，差别只在 RULES[key] 的参数。
+    glass / knock 与 impact 共用，差别只在 rule_for(key) 的参数。
     """
-    rule = RULES[key]
+    rule = rule_for(key)
     score_thr = rule["threshold"] / max(sensitivity, 1e-6)
     peak_gate = rule.get("peak_gate", IMPACT_PEAK_DB)
     transient_gate = rule.get("min_transient", 0.0)
@@ -244,43 +216,18 @@ def fill_short_gaps(hits, max_gap=2):
     return out
 
 
-# ---------------------------------------------------------------- 自定义类别支持
-def _custom_rules():
-    try:
-        import custom_classes
-        return custom_classes.rules()
-    except Exception:
-        return {}
-
-
-def rule_for(key):
-    """取某一类的判定规则：内置类别查 RULES，自定义类别查注册表。"""
-    if key in RULES:
-        return RULES[key]
-    return _custom_rules().get(key) or {
-        "threshold": 0.70, "min_duration": 1.0, "cooldown": 10.0,
-        "level": "info", "label": key, "color": "#64748b"}
-
-
-def label_for(key):
-    if key in CLASSES:
-        return CLASSES[key]
-    return (_custom_rules().get(key) or {}).get("label") or key
-
-
 # ---------------------------------------------------------------- 事件判定
 def decide(frames, sensitivity=1.0, y=None, sr=SAMPLE_RATE):
     """把逐窗得分变成事件列表。sensitivity > 1 表示更灵敏（阈值更低）。
 
     按时间形态分两条路径：
-      * 持续型（SUSTAINED_KEYS + 自定义新类）→ 连续命中 + 最短持续时间
+      * 持续型（内置持续类 + 自定义新类）→ PolicyEngine 状态机（N-of-M 投票 + 滞回 + 仲裁）
       * 瞬态型（TRANSIENT_KEYS）→ 逐峰检测（1 秒窗里只有 1~2 窗命中，连续命中会全漏）
     """
     events = []
     if not frames:
         return events
     STATS["vad_suppressed"] = 0
-    last_fire = {}
 
     # ---- 静音保护：太安静的环境不该报任何事件 ----
     # 只统计有声窗（静音窗 log10 下溢成 -200，会把中位数拉下去）；
@@ -311,59 +258,34 @@ def decide(frames, sensitivity=1.0, y=None, sr=SAMPLE_RATE):
     except Exception:
         pass        # VAD 是增强项，失败不能影响识别
 
-    # 自定义新类不在内置 RULES 里，只要它出现在逐窗得分中就按持续型判定
-    custom_keys = [k for k in frames[0]["scores"] if k not in RULES]
-    for key in list(SUSTAINED_KEYS) + custom_keys:
-        rule = rule_for(key)
-        thr = rule["threshold"] / max(sensitivity, 1e-6)
-        # 内置持续型用中值滤波；自定义类命中较零散，不做平滑
-        smoothed = smooth(frames, key, k=(SMOOTH_WINDOWS if key in RULES else 1),
-                          use_median=True)
+    # ---- 环境校准：像当前底噪的窗压制 machine/water 等持续类得分 ----
+    profile = get_active_profile()
+    if profile:
+        frames = [apply_to_frame(f, profile)[0] for f in frames]
 
-        # 先算每窗是否命中（含各类物理门限）
-        hits = np.zeros(len(frames), dtype=bool)
-        for i, f in enumerate(frames):
-            if smoothed[i] < thr:
-                continue
-            feat = f["features"]
-            if "min_rms_db" in rule and feat["rms_db"] < rule["min_rms_db"]:
-                continue
-            if "min_transient" in rule and feat["transient"] < rule["min_transient"] \
-                    and smoothed[i] < thr * 1.6:
-                continue
-            if "min_harmonicity" in rule and\
-                    feat["harmonicity"] < rule["min_harmonicity"]:
-                continue
-            # 物理约束：持续型事件不可能是瞬态。
-            # 拍桌第一窗曾被误判成水声 0.92，但拍桌瞬态比 31.5、真实水声 11.6。
-            if rule.get("max_transient") is not None \
-                    and feat["transient"] > rule["max_transient"]:
-                continue
-            hits[i] = True
+    # ---- 持续型事件：策略引擎（状态机 + N-of-M + 滞回 + 跨类仲裁）----
+    engine = PolicyEngine(profile=profile, sensitivity=sensitivity, emit_mode="end")
+    engine.set_audio_cover(float(frames[-1]["end"] - frames[0]["start"]))
+    for f in frames:
+        events.extend(engine.step(f, emit_mode="end"))
+    events.extend(engine.flush())
 
-        # 填平短空洞，避免一个事件被切成碎片后反复报/全漏
-        hits = fill_short_gaps(hits, int(rule.get("max_gap", 2)))
-
-        run = []
-        for i in range(len(frames)):
-            if hits[i]:
-                run.append(i)
-                continue
-            if run:
-                events.extend(_emit(key, rule, frames, smoothed, run, last_fire))
-                run = []
-        if run:
-            events.extend(_emit(key, rule, frames, smoothed, run, last_fire))
-
-    for key in TRANSIENT_KEYS:
-        if key in RULES:
-            events.extend(detect_transients(frames, key, sensitivity, y=y, sr=sr))
+    # ---- 瞬态型事件：逐峰检测 ----
+    events.extend(decide_transients(frames, sensitivity, y=y, sr=sr))
 
     events.sort(key=lambda e: (e["start"], e["type"]))
     events = suppress_overlaps(events)
     for i, evt in enumerate(events, start=1):
         evt["id"] = i
     return events
+
+
+def decide_transients(frames, sensitivity=1.0, y=None, sr=SAMPLE_RATE):
+    """只跑瞬态类（撞击/玻璃/敲门）的逐峰检测，供离线与实时流共用。"""
+    out = []
+    for key in TRANSIENT_KEYS:
+        out.extend(detect_transients(frames, key, sensitivity, y=y, sr=sr))
+    return out
 
 
 STATS = {"suppressed": 0}
@@ -402,48 +324,6 @@ def suppress_overlaps(events):
         kept.append(evt)
     kept.sort(key=lambda e: (e["start"], e["type"]))
     return kept
-
-
-def _emit(key, rule, frames, smoothed, run, last_fire):
-    """持续型事件（哭泣/争吵/机器异响）：把一段连续命中的窗口合成一个事件。"""
-    start = frames[run[0]]["start"]
-    end = frames[run[-1]]["end"]
-    peak_idx = max(run, key=lambda i: smoothed[i])
-    duration = end - start
-
-    # 短音频自适应：素材只有几秒时，最短持续时间按可用长度等比缩小，
-    # 保底 0.5 秒（否则一两个窗的抖动就会报事件）。
-    audio_cover = frames[-1]["end"] - frames[0]["start"] if frames else 0.0
-    min_dur = rule["min_duration"]
-    if audio_cover > 0 and audio_cover < min_dur:
-        # 能容忍的最短时长：至少 0.5s，且不超过音频总长的 60%
-        min_dur = max(0.5, min(min_dur, 0.6 * audio_cover))
-    if duration + 1e-9 < min_dur:
-        return []
-    if start - last_fire.get(key, -1e9) < rule["cooldown"]:
-        return []          # 冷却期内，视为同一次事件的延续
-    last_fire[key] = end
-    peak = float(smoothed[peak_idx])
-    feat = frames[peak_idx]["features"]
-    evt = {
-        "start": round(start, 2),
-        "end": round(end, 2),
-        "duration": round(duration, 2),
-        "type": key,
-        "label": label_for(key),
-        "score": round(peak, 3),
-        "level": rule["level"],
-        "peak_time": round(frames[peak_idx]["start"], 2),
-        "evidence": {
-            "rms_db": round(feat["rms_db"], 1),
-            "transient": round(feat["transient"], 1),
-            "harmonicity": round(feat["harmonicity"], 3),
-            "flux": round(feat["flux"], 3),
-        },
-    }
-    if rule.get("color"):
-        evt["color"] = rule["color"]
-    return [evt]
 
 
 # ---------------------------------------------------------------- 输出

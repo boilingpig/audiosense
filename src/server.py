@@ -33,6 +33,8 @@ from pipeline import RULES
 from stream import StreamingDetector, file_blocks, mic_blocks
 
 import archive
+import calibration
+import policy
 
 MAX_UPLOAD_MB = 30          # 上传大小上限
 MAX_UPLOAD_SEC = 60.0       # 上传音频时长上限（再长就是批量分析，不该走这个接口）
@@ -208,12 +210,7 @@ async def status():
         dev = dict(_DEVICE_INFO)
     except Exception:
         dev = {}
-    all_rules = dict(RULES)
-    try:
-        import custom_classes as cc
-        all_rules.update(cc.rules())
-    except Exception:
-        pass
+    all_rules = policy.all_rules()
     return {
         "mode": snap["mode"],
         "kind": snap["kind"],
@@ -221,6 +218,7 @@ async def status():
         "events": len(snap["events"]),
         "vad": vad_on,
         "mic": dev,
+        "calibration": calibration.active_summary(),
         "rules": {k: {"threshold": v["threshold"],
                       "min_duration": v.get("min_duration", 0),
                       "cooldown": v.get("cooldown", 0),
@@ -287,6 +285,104 @@ async def sources():
            "dirs": [str(d) for d, _, _ in dirs if d.exists()]}
     _SOURCES_CACHE["key"], _SOURCES_CACHE["val"] = key, val
     return val
+
+
+# ---------------------------------------------------------------- 规则引擎 / 环境校准
+@app.get("/api/rules")
+async def get_rules():
+    """外置规则配置（config/rules.json，支持热加载）。"""
+    cfg, mtime = policy.load_config()
+    return {"config": cfg, "path": str(policy.RULES_PATH), "mtime": mtime}
+
+
+@app.post("/api/rules/reload")
+async def rules_reload():
+    cfg, mtime = policy.reload_rules()
+    return {"ok": True, "mtime": mtime, "version": cfg.get("version")}
+
+
+def _resolve_audio(name: str) -> Path:
+    name = str(name or "")
+    p = Path(name)
+    if p.is_absolute() and p.is_file():
+        return p
+    for cand in (RAW_DIR / name, DESED_EVAL_DIR / name, ESC50_DIR / name, p):
+        if cand.is_file():
+            return cand
+    if ESC50_DIR.exists():
+        for cand in ESC50_DIR.rglob(Path(name).name):
+            if cand.is_file():
+                return cand
+    raise FileNotFoundError(f"找不到音频文件：{name}")
+
+
+class CalibrateReq(BaseModel):
+    name: str = "宿舍"
+    seconds: float = 8.0
+    file: str | None = None
+    activate: bool = True
+
+
+class ProfileReq(BaseModel):
+    name: str | None = None
+
+
+@app.get("/api/calibration")
+async def calibration_info():
+    cfg, _ = policy.load_config()
+    return {
+        "active": calibration.active_summary(),
+        "profiles": calibration.list_profiles(),
+        "settings": cfg.get("calibration") or {},
+    }
+
+
+@app.post("/api/calibrate")
+async def calibrate_env(req: CalibrateReq):
+    """学习当前环境底噪：file 指定音频，或从当前麦克风/环形缓冲录 seconds 秒。"""
+    try:
+        if req.file:
+            p = _resolve_audio(req.file)
+            import librosa
+            y, _ = await run_in_threadpool(librosa.load, str(p),
+                                           sr=SAMPLE_RATE, mono=True)
+            source = f"file:{p.name}"
+        else:
+            secs = max(1.0, min(float(req.seconds), 30.0))
+            det = SESSION.detector
+            if SESSION.kind == "mic" and det is not None and \
+                    det.total >= int(secs * SAMPLE_RATE):
+                y = det.ring.tail(secs)
+                source = "mic(ring)"
+            else:
+                y = await run_in_threadpool(calibration.record_mic, secs,
+                                            MODEL.get("device"))
+                source = "mic"
+        prof = await run_in_threadpool(calibration.compute_and_save,
+                                       y, SAMPLE_RATE, req.name, source)
+        if req.activate:
+            calibration.set_active(prof["name"])
+        print(f"[校准] 学习环境「{prof['name']}」：底噪中位 {prof['rms_db_median']} dBFS，"
+              f"{prof['windows']} 窗")
+        return {"ok": True, "profile": prof,
+                "active": calibration.active_summary()}
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+
+
+@app.post("/api/calibration/activate")
+async def calibration_activate(req: ProfileReq):
+    try:
+        calibration.set_active(req.name)
+        return {"ok": True, "active": calibration.active_summary()}
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+
+
+@app.post("/api/calibration/delete")
+async def calibration_delete(req: ProfileReq):
+    ok = calibration.delete_profile(req.name or "")
+    return {"ok": ok, "active": calibration.active_summary()}
 
 
 # ---------------------------------------------------------------- 上传并识别

@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "policy": {
+    "vote": {"k": 4, "n": 6},
+    "exit_misses": 2,
+    "switch_margin": 0.12,
+    "switch_windows": 4,
+    "max_candidate_seconds": 8.0,
+    "silence_floor_db": -58.0
+  },
+  "calibration": {
+    "similarity_threshold": 0.97,
+    "level_margin_db": 4.0,
+    "rms_margin_db": 6.0,
+    "suppress_factor": 0.15,
+    "suppress_classes": ["machine", "water"]
+  },
+  "groups": {
+    "ambient_noise": {
+      "classes": ["machine", "water"],
+      "switch_margin": 0.12,
+      "switch_windows": 4,
+      "hold_seconds": 6.0
+    }
+  },
+  "transient_keys": ["impact", "glass", "knock"],
+  "classes": {
+    "cry": {
+      "threshold": 0.80,
+      "exit_threshold": 0.60,
+      "min_duration": 1.5,
+      "cooldown": 8.0,
+      "level": "info",
+      "min_rms_db": -50.0,
+      "vote": {"k": 4, "n": 6}
+    },
+    "quarrel": {
+      "threshold": 0.92,
+      "exit_threshold": 0.70,
+      "min_duration": 2.0,
+      "cooldown": 15.0,
+      "level": "warning",
+      "min_rms_db": -45.0,
+      "vote": {"k": 4, "n": 6}
+    },
+    "impact": {
+      "threshold": 0.60,
+      "min_duration": 0.4,
+      "cooldown": 1.0,
+      "level": "critical",
+      "min_transient": 15.0,
+      "peak_gate": -45.0,
+      "min_gap": 0.25,
+      "max_peaks": 2
+    },
+    "machine": {
+      "threshold": 0.80,
+      "exit_threshold": 0.62,
+      "min_duration": 2.0,
+      "cooldown": 20.0,
+      "level": "warning",
+      "min_rms_db": -48.0,
+      "min_harmonicity": 0.30,
+      "max_transient": 30.0,
+      "max_flux": 0.40,
+      "vote": {"k": 4, "n": 6},
+      "group": "ambient_noise"
+    },
+    "glass": {
+      "threshold": 0.80,
+      "min_duration": 0.3,
+      "cooldown": 3.0,
+      "level": "critical",
+      "min_transient": 12.0,
+      "peak_gate": -42.0,
+      "min_gap": 0.70,
+      "max_peaks": 2
+    },
+    "alarm": {
+      "threshold": 0.80,
+      "exit_threshold": 0.62,
+      "min_duration": 0.5,
+      "cooldown": 25.0,
+      "level": "critical",
+      "min_rms_db": -55.0,
+      "vote": {"k": 3, "n": 5}
+    },
+    "knock": {
+      "threshold": 0.80,
+      "min_duration": 0.2,
+      "cooldown": 2.0,
+      "level": "info",
+      "min_transient": 10.0,
+      "peak_gate": -40.0,
+      "min_gap": 1.0,
+      "max_peaks": 2
+    },
+    "water": {
+      "threshold": 0.75,
+      "exit_threshold": 0.58,
+      "min_duration": 3.0,
+      "cooldown": 30.0,
+      "level": "info",
+      "min_rms_db": -52.0,
+      "max_gap": 4,
+      "max_transient": 20.0,
+      "min_flatness": 0.05,
+      "max_harmonicity": 0.55,
+      "vote": {"k": 4, "n": 6},
+      "group": "ambient_noise"
+    }
+  }
+}

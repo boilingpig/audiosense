@@ -152,6 +152,57 @@ def t_pipeline():
     return f"{len(frames)} 窗 → {len(events)} 事件"
 
 
+def t_policy_engine():
+    """策略引擎：单窗尖峰不报事件；持续命中才确认（N-of-M + 最短持续 + 滞回）。"""
+    from policy import PolicyEngine, STATE_ACTIVE
+
+    def frame(t0, scores):
+        feat = {"rms_db": -35.0, "transient": 1.5, "peak_db": -30.0,
+                "harmonicity": 0.6, "flatness": 0.1, "low_ratio": 0.3,
+                "flux": 0.1, "env_cv": 0.2, "centroid": 2000.0}
+        return {"start": t0, "end": t0 + 1.0, "scores": dict(scores),
+                "features": feat}
+
+    # 1) 单个窗尖峰（宿舍底噪的典型误报）不应确认
+    eng = PolicyEngine(emit_mode="end")
+    out = []
+    for i in range(12):
+        sc = {"machine": 0.99 if i == 5 else 0.02, "water": 0.01}
+        out.extend(eng.step(frame(i * 0.5, sc), emit_mode="end"))
+    out.extend(eng.flush())
+    assert not out, f"单窗尖峰不应产生事件，实际 {out}"
+
+    # 2) 持续 6 窗命中应确认 1 个 machine 事件
+    eng = PolicyEngine(emit_mode="end")
+    out = []
+    for i in range(8):
+        sc = {"machine": 0.92, "water": 0.05}
+        out.extend(eng.step(frame(i * 0.5, sc), emit_mode="end"))
+    out.extend(eng.flush())
+    types = [e["type"] for e in out]
+    assert types == ["machine"], f"持续命中应只报 machine，实际 {types}"
+    return f"尖峰=0 事件；持续命中={types}"
+
+
+def t_calibration():
+    """环境自校准：底噪画像能识别相似窗并压制 machine/water 得分。"""
+    import numpy as np
+    from calibration import apply_to_frame, compute_profile
+    from infer import extract_features
+
+    rng = np.random.default_rng(0)
+    y = (rng.standard_normal(16000 * 6) * 0.02).astype(np.float32)
+    prof = compute_profile(y, 16000, name="test", source="test")
+    assert prof["windows"] >= 5 and len(prof["band_profile"]) == 16
+    feat = extract_features(y[:16000], 16000)
+    fr = {"start": 0.0, "end": 1.0, "features": feat,
+          "scores": {"machine": 0.9, "water": 0.8}}
+    nf, amb = apply_to_frame(fr, prof)
+    assert amb, "与底噪同分布的窗应判为 ambient_like"
+    assert nf["scores"]["machine"] < 0.5 and nf["scores"]["water"] < 0.5
+    return f"画像窗数={prof['windows']} ambient={amb} 压制后={nf['scores']}"
+
+
 def t_desed_data():
     """数据完整性：修正后不应有标注越界或静音片段。"""
     import soundfile as sf
@@ -249,6 +300,8 @@ def main():
     check("探针与骨干匹配", t_probe, fast_skip=args.fast)
     check("backend 不静默降级", t_classify_backend, fast_skip=args.fast)
     check("pipeline 端到端", t_pipeline)
+    check("策略引擎（状态机/投票）", t_policy_engine)
+    check("环境自校准画像", t_calibration)
 
     check("DESED 数据完整性", t_desed_data)
     check("评测指标自洽性", t_eval_metrics)

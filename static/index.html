@@ -710,6 +710,15 @@
         <button type="button" class="btn ghost" id="customBtn">上传并注册</button>
         <span class="msg" id="customMsg"></span>
       </div>
+      <div class="io-row">
+        <label class="vh" for="calName">环境名称</label>
+        <input type="text" id="calName" placeholder="环境名称，如：宿舍" value="宿舍" />
+        <label class="vh" for="calSeconds">采样秒数</label>
+        <input type="text" id="calSeconds" placeholder="秒" value="8" style="width:70px;min-width:70px" />
+        <button type="button" class="btn ghost" id="calBtn">学习当前环境</button>
+        <button type="button" class="btn ghost" id="calOffBtn">关闭校准</button>
+        <span class="msg" id="calMsg"></span>
+      </div>
       <div class="counts" id="customList" style="margin-top:12px"></div>
     </section>
 
@@ -736,7 +745,7 @@
   </div>
 
   <p class="foot">
-    滑窗 <code>1s / 0.5s</code> · 骨干识别 + 信号处理融合 · 时序平滑 → 阈值 → 互斥抑制
+    滑窗 <code>1s / 0.5s</code> · 骨干识别 + 信号处理融合 · 状态机 + N-of-M 投票 → 滞回 → 跨类仲裁
     <br />
     <span id="modelLine"></span>
   </p>
@@ -781,6 +790,7 @@ const state = {
   modeText: "",     // 识别模式描述（来自 /api/status）
   vadOn: null,      // 语音过滤是否启用
   micInfo: null,    // 麦克风设备信息 {index,name,probe_db}
+  calibrationName: null,  // 当前启用的环境校准画像
 };
 
 /* 统一渲染页脚的模式行：把 VAD 状态拼在后面。
@@ -792,6 +802,9 @@ function renderModelLine() {
   let txt = state.modeText || "";
   if (state.vadOn !== null && state.vadOn !== undefined) {
     txt += (txt ? " · " : "") + (state.vadOn ? "语音过滤已启用" : "语音过滤未启用");
+  }
+  if (state.calibrationName) {
+    txt += " · 环境校准:" + state.calibrationName;
   }
   // 麦克风设备与探测电平：电平过低时用红色提示，帮助用户发现选错设备
   const m = state.micInfo;
@@ -1323,6 +1336,63 @@ async function registerCustom() {
 $("upBtn").addEventListener("click", uploadClip);
 $("customBtn").addEventListener("click", registerCustom);
 
+/* ================================================================
+   环境自校准（学习宿舍底噪画像）
+   ================================================================ */
+async function loadCalibration() {
+  try {
+    const j = await (await fetch("/api/calibration")).json();
+    state.calibrationName = j.active ? j.active.name : null;
+    if (j.active) {
+      $("calMsg").textContent = "当前校准：" + j.active.name +
+        "（底噪中位 " + j.active.rms_db_median + " dBFS）";
+    } else if (!j.profiles || !j.profiles.length) {
+      $("calMsg").textContent = "未校准：安静环境下点「学习当前环境」可显著减少底噪误报";
+    }
+    renderModelLine();
+  } catch (err) { /* 忽略 */ }
+}
+
+async function learnEnvironment() {
+  const name = $("calName").value.trim() || "宿舍";
+  const seconds = Number($("calSeconds").value) || 8;
+  $("calMsg").textContent = "正在采样 " + seconds + " 秒并学习底噪…";
+  try {
+    const res = await fetch("/api/calibrate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, seconds, activate: true }),
+    });
+    const j = await res.json();
+    if (!j.ok) { $("calMsg").textContent = "失败：" + (j.error || "未知错误"); return; }
+    state.calibrationName = j.profile.name;
+    $("calMsg").textContent = "已学习环境「" + j.profile.name + "」：底噪中位 " +
+      j.profile.rms_db_median + " dBFS，已启用";
+    renderModelLine();
+  } catch (err) {
+    $("calMsg").textContent = "失败：" + err.message;
+  }
+}
+
+async function disableCalibration() {
+  try {
+    const res = await fetch("/api/calibration/activate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: null }),
+    });
+    const j = await res.json();
+    if (j.ok) {
+      state.calibrationName = null;
+      $("calMsg").textContent = "已关闭环境校准";
+      renderModelLine();
+    }
+  } catch (err) { /* 忽略 */ }
+}
+
+$("calBtn").addEventListener("click", learnEnvironment);
+$("calOffBtn").addEventListener("click", disableCalibration);
+
 async function loadStatus() {
   try {
     const data = await (await fetch("/api/status")).json();
@@ -1335,6 +1405,7 @@ async function loadStatus() {
       state.modeText = data.mode;
       state.vadOn = data.vad;
       state.micInfo = data.mic || null;
+      state.calibrationName = data.calibration ? data.calibration.name : null;
       renderModelLine();
     }
   } catch (err) { /* 忽略 */ }
@@ -1455,6 +1526,7 @@ if (window.ResizeObserver) new ResizeObserver(resize).observe(cv);
 
 resize();
 loadCustom();
+loadCalibration();
 loadStatus();
 loadSources();
 loadStats();

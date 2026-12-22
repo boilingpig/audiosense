@@ -40,6 +40,16 @@
     "detail": "9 窗 → 0 事件"
   },
   {
+    "name": "策略引擎（状态机/投票）",
+    "status": "PASS",
+    "detail": "尖峰=0 事件；持续命中=['machine']"
+  },
+  {
+    "name": "环境自校准画像",
+    "status": "PASS",
+    "detail": "画像窗数=11 ambient=True 压制后={'machine': 0.135, 'water': 0.12}"
+  },
+  {
     "name": "DESED 数据完整性",
     "status": "PASS",
     "detail": "374 clip / 776 事件 / 99% 为完整 10s"

@@ -249,6 +249,17 @@ python src\server.py --port 8010 --backbone panns
 命令行等价：`python src\custom_classes.py add 敲锣 data\raw\xxx.wav`。
 方案原理与实测见 [自定义新类注册-实验记录](docs/自定义新类注册-实验记录.md)。
 
+**告警策略引擎（`src/policy.py` + `config/rules.json`）**：
+- 持续型事件走显式状态机 `IDLE → CANDIDATE → ACTIVE → COOLDOWN`
+- N-of-M 投票（默认最近 6 窗至少 4 窗命中）+ 最短持续时间才确认，单窗尖峰只进候选
+- 滞回阈值（进入 `threshold` / 退出 `exit_threshold`）+ 连续 miss 才结束
+- 同组类别（machine/water）互斥仲裁：已确认者占位，挑战者需连续多窗明显更高才切换
+- 物理门控：响度、谐波性、谱平坦度、瞬态比、谱通量（阈值全部外置 `config/rules.json`，支持热加载）
+- 界面只点亮"已确认"状态，避免底噪尖峰导致得分条横跳
+
+**环境自校准（`src/calibration.py`）**：网页「学习当前环境」录 8 秒底噪（或指定音频文件），提取 16 个对数频带分布与环境电平画像，存到 `data/profiles/`；实时检测时与底噪画像做余弦相似度，像底噪的窗压制 machine/water 得分，并抬高各类 `min_rms_db` 自适应门限。
+接口：`GET /api/calibration`、`POST /api/calibrate`、`POST /api/calibration/activate`、`POST /api/calibration/delete`、`GET /api/rules`、`POST /api/rules/reload`。
+
 ### 阶段 5：评测
 
 ```powershell

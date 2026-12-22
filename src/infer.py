@@ -141,6 +141,14 @@ def extract_features(y, sr=SAMPLE_RATE):
     zcr = librosa.feature.zero_crossing_rate(y, frame_length=N_FFT).mean()
     S = np.abs(librosa.stft(y, n_fft=N_FFT))
     freqs = librosa.fft_frequencies(sr=sr, n_fft=N_FFT)
+    # 16 个对数频带的能量占比：环境底噪画像 / 相似度比较用（calibration.py）
+    edges = np.geomspace(max(50.0, freqs[1]), sr / 2.0, 17)
+    band_energy = []
+    for i in range(16):
+        mask = (freqs >= edges[i]) & (freqs < edges[i + 1])
+        band_energy.append(float(S[mask].sum()) if mask.any() else 0.0)
+    band_sum = sum(band_energy) + 1e-9
+    band_profile = [round(v / band_sum, 5) for v in band_energy]
     total = float(S.sum()) + 1e-9
     low = float(S[freqs < 300].sum() / total)          # 低频占比（机器嗡鸣）
     speech = float(S[(freqs >= 300) & (freqs < 3400)].sum() / total)  # 人声频段
@@ -167,6 +175,7 @@ def extract_features(y, sr=SAMPLE_RATE):
         "high_ratio": high,
         "harmonicity": harmonicity,
         "flux": flux,
+        "band_profile": band_profile,
     }
 
 

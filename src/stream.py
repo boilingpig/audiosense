@@ -19,7 +19,10 @@ import numpy as np
 from backbones import load_backbone
 from config import BACKBONE, HOP_SEC, REPORTS_DIR, SAMPLE_RATE, WIN_SEC
 from infer import EVENT_KEYS, classify, resolve_map
-from pipeline import RULES, decide, rule_for
+from pipeline import TRANSIENT_KEYS, decide_transients, rule_for
+from policy import PolicyEngine
+
+import calibration
 
 # 麦克风设备探测结果的全局记录（供 /api/status 展示，方便用户自查）
 # 为什么要把这个暴露出去：之前"什么都识别不出来"排查了半天，
@@ -75,8 +78,9 @@ class StreamingDetector:
 
     与离线 pipeline 的区别：
       * 每 0.5 秒只推理一个新窗口，帧记录进 deque；
-      * 每次用最近 HISTORY_SEC 秒的帧重新跑一遍 decide()，再按"是否已报过"去重，
-        这样滑动窗口里的同一个事件不会被反复推送。
+      * 持续型事件走有状态的 PolicyEngine（状态机 + N-of-M + 滞回 + 仲裁），
+        确认即推送，不再每次用 12 秒历史从头重算；
+      * 瞬态事件（撞击/玻璃/敲门）仍在最近 HISTORY_SEC 帧上做逐峰检测并去重。
     """
 
     def __init__(self, backbone=None, label_map=None,
@@ -96,8 +100,7 @@ class StreamingDetector:
         self.backend = "dsp"
         self.last_state = None
         self.last_scores = {k: 0.0 for k in EVENT_KEYS}
-        # 界面显示用的分数历史（用于中值平滑，见 feed() 里的说明）
-        self._disp_hist = deque(maxlen=3)
+        self.policy = PolicyEngine(sensitivity=sensitivity, emit_mode="confirm")
         # 每次启动清掉上次的片段，避免 evt_0001_* 跨会话重名
         try:
             for old in CLIP_DIR.glob("evt_*.wav"):
@@ -183,79 +186,74 @@ class StreamingDetector:
                                     force_fallback=self.force_fallback,
                                     backbone_kind=self.backbone_kind)
             abs_start = win_start / SAMPLE_RATE
-            self.frames.append({
+            frame = {
                 "start": abs_start, "end": window_end / SAMPLE_RATE,
                 "scores": scores, "features": info["features"],
                 "mode": info["mode"],
                 "backend": info.get("backend", info["mode"]),
-            })
+            }
+            # 环境自校准：像当前底噪的窗压制 machine/water 等持续类
+            profile = calibration.get_active_profile()
+            if profile:
+                frame, ambient_like = calibration.apply_to_frame(frame, profile)
+            else:
+                ambient_like = False
+            scores = frame["scores"]
+            self.frames.append(frame)
             self.backend = info.get("backend", info["mode"])
 
-            # ---- v6 界面显示用分数：不是原始模型输出 ----
-            #
-            # 用户反馈"什么都不说也乱跳"——根因之一是**界面展示的是未经判定的原始得分**。
-            # 实测宿舍静音时，模型对个别窗给出「水声 1.00」的尖峰，
-            # 后处理能挡住（最终 0 个事件），但界面上那根柱子照样冲到顶，
-            # 用户看到的就是"乱跳"。
-            #
-            # 所以界面应该展示**经过判定逻辑之后**的分数：
-            #   1. 用最近几窗的**中值**代替瞬时值（去掉孤立尖峰）
-            #   2. 低于该类 min_rms_db 门限的窗视为不可信，分数打折
-            # 这与 decide() 的判定口径保持一致，用户看到的才和实际行为对得上。
-            disp = {}
-            rms_now = info["features"]["rms_db"]
-            for k, v in scores.items():
-                rule = RULES.get(k, {})
-                gate = rule.get("min_rms_db")
-                val = float(v)
-                # 响度低于该类门限 → 该分数不可信，按差距衰减。
-                #
-                # 衰减曲线选择（实测）：宿舍底噪 -61 dBFS，
-                # water 的 min_rms_db 是 -52，差 9 dB。
-                # 原来用 /10 线性衰减只压到 10%，界面仍有 0.9 的柱子。
-                # 改成"差距 >= 8dB 直接压到 8% 以下"，让界面与判定口径一致。
-                if gate is not None and rms_now < gate:
-                    gap = gate - rms_now
-                    if gap >= 8.0:
-                        val *= 0.05
-                    else:
-                        val *= max(0.0, 1.0 - gap / 8.0)
-                disp[k] = val
-            # 中值平滑：取最近 3 个窗的中位数，去掉单窗尖峰
-            self._disp_hist.append(disp)
-            if len(self._disp_hist) > 3:
-                self._disp_hist.popleft()
-            if len(self._disp_hist) >= 2:
-                smooth = {}
-                for k in disp:
-                    vals = sorted(h.get(k, 0.0) for h in self._disp_hist)
-                    smooth[k] = vals[len(vals) // 2]
-                disp = smooth
+            ring_audio = self.ring.tail(HISTORY_SEC + 4.0)
+            ring_start_abs = self.total / SAMPLE_RATE - len(ring_audio) / SAMPLE_RATE
 
-            self.last_scores = {k: round(v, 3) for k, v in disp.items()}
-            state["scores"] = self.last_scores
-            state["backend"] = self.backend
-            state["window_rms_db"] = round(info["features"]["rms_db"], 1)
-            if info.get("veto"):
-                state["veto"] = info["veto"]
+            # ---- 持续型事件：策略引擎（有状态，确认即推送）----
+            for evt in self.policy.step(frame, emit_mode="confirm"):
+                abs_s = evt["start"]
+                last = self.last_emit.get(evt["type"], -1e9)
+                if abs_s <= last + 0.05:
+                    continue
+                new_events.append(self._emit(evt, 0, ring_audio, ring_start_abs))
 
-            # 用最近 HISTORY_SEC 的帧重跑一次判定（帧时间以秒为单位，相对整个流）
+            # ---- 瞬态事件：最近 HISTORY_SEC 帧上逐峰检测 ----
             recent = [f for f in self.frames
                       if f["start"] >= abs_start - HISTORY_SEC]
             if recent:
                 base = recent[0]["start"]
                 local = [{**f, "start": f["start"] - base, "end": f["end"] - base}
                          for f in recent]
-                ring_audio = self.ring.tail(HISTORY_SEC + 4.0)
-                ring_start_abs = self.total / SAMPLE_RATE - len(ring_audio) / SAMPLE_RATE
-                events = decide(local, sensitivity=self.sensitivity, y=None, sr=SAMPLE_RATE)
-                for evt in events:
+                for evt in decide_transients(local, self.sensitivity,
+                                             y=None, sr=SAMPLE_RATE):
                     abs_s = base + evt["start"]
                     last = self.last_emit.get(evt["type"], -1e9)
                     if abs_s <= last + rule_for(evt["type"])["cooldown"] * 0.5:
                         continue          # 同一个事件已经报过
                     new_events.append(
                         self._emit(evt, base, ring_audio, ring_start_abs))
+
+            # ---- 界面显示分数：持续类只亮"候选/已确认"状态，避免底噪尖峰乱跳 ----
+            disp = self.policy.display_scores(frame)
+            rms_now = info["features"]["rms_db"]
+            for k in TRANSIENT_KEYS:
+                if k not in scores:
+                    continue
+                val = float(scores[k])
+                gate = rule_for(k).get("min_rms_db")
+                if gate is not None and rms_now < gate:
+                    gap = gate - rms_now
+                    val *= 0.05 if gap >= 8.0 else max(0.0, 1.0 - gap / 8.0)
+                disp[k] = val
+            for k in scores:
+                if k != "noise":
+                    disp.setdefault(k, 0.0)
+
+            self.last_scores = {k: round(v, 3) for k, v in disp.items()}
+            state["scores"] = self.last_scores
+            state["backend"] = self.backend
+            state["window_rms_db"] = round(info["features"]["rms_db"], 1)
+            if ambient_like:
+                state["ambient_like"] = True
+                state["ambient_similarity"] = frame.get("ambient_similarity")
+            if info.get("veto"):
+                state["veto"] = info["veto"]
             self.next_end += int(HOP_SEC * SAMPLE_RATE)
 
         self.last_state = state

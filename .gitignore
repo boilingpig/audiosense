@@ -47,6 +47,8 @@ data/_ambient/
 data/_frame_shards/
 # 网页上传的录音
 data/uploads/
+# 环境自校准画像（运行时产物）
+data/profiles/
 # 切片与嵌入缓存
 data/processed/
 data/_selftest/
