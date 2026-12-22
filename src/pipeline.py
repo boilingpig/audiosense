@@ -148,21 +148,48 @@ def smooth(frames, key, k=SMOOTH_WINDOWS):
     return out
 
 
+# ---------------------------------------------------------------- 自定义类别支持
+def _custom_rules():
+    try:
+        import custom_classes
+        return custom_classes.rules()
+    except Exception:
+        return {}
+
+
+def rule_for(key):
+    """取某一类的判定规则：内置四类查 RULES，自定义类别查注册表，都没有用默认值。"""
+    if key in RULES:
+        return RULES[key]
+    return _custom_rules().get(key) or {
+        "threshold": 0.70, "min_duration": 1.0, "cooldown": 10.0,
+        "level": "info", "label": key, "color": "#64748b"}
+
+
+def label_for(key):
+    if key in CLASSES:
+        return CLASSES[key]
+    return (_custom_rules().get(key) or {}).get("label") or key
+
+
 # ---------------------------------------------------------------- 事件判定
 def decide(frames, sensitivity=1.0, y=None, sr=SAMPLE_RATE):
     """把逐窗得分变成事件列表。sensitivity > 1 表示更灵敏（阈值更低）。
 
-    撞击/掉落走逐峰检测（detect_impacts），哭泣/争吵/机器异响走持续型判定。
+    撞击/掉落走逐峰检测（detect_impacts），其余（含自定义新类）走持续型判定。
     """
     events = []
     if not frames:
         return events
-    last_fire = {k: -1e9 for k in EVENT_KEYS}
+    last_fire = {}
 
-    for key in ["cry", "quarrel", "machine"]:
-        rule = RULES[key]
+    for key in list(frames[0]["scores"].keys()):
+        if key == "impact":
+            continue
+        rule = rule_for(key)
         thr = rule["threshold"] / max(sensitivity, 1e-6)
-        smoothed = smooth(frames, key)
+        # 自定义类（不在内置 RULES 里）命中往往比较零散，不做平滑，最短 0.5 秒即可
+        smoothed = smooth(frames, key, k=(SMOOTH_WINDOWS if key in RULES else 1))
 
         run = []
         for i, f in enumerate(frames):
@@ -239,17 +266,17 @@ def _emit(key, rule, frames, smoothed, run, last_fire):
     duration = end - start
     if duration + 1e-9 < rule["min_duration"]:
         return []
-    if start - last_fire[key] < rule["cooldown"]:
+    if start - last_fire.get(key, -1e9) < rule["cooldown"]:
         return []          # 冷却期内，视为同一次事件的延续
     last_fire[key] = end
     peak = float(smoothed[peak_idx])
     feat = frames[peak_idx]["features"]
-    return [{
+    evt = {
         "start": round(start, 2),
         "end": round(end, 2),
         "duration": round(duration, 2),
         "type": key,
-        "label": CLASSES[key],
+        "label": label_for(key),
         "score": round(peak, 3),
         "level": rule["level"],
         "peak_time": round(frames[peak_idx]["start"], 2),
@@ -259,7 +286,10 @@ def _emit(key, rule, frames, smoothed, run, last_fire):
             "harmonicity": round(feat["harmonicity"], 3),
             "flux": round(feat["flux"], 3),
         },
-    }]
+    }
+    if rule.get("color"):
+        evt["color"] = rule["color"]
+    return [evt]
 
 
 # ---------------------------------------------------------------- 输出
@@ -270,13 +300,13 @@ def print_timeline(path, frames, events):
     total = frames[-1]["end"]
     width = 60
     print(f"\n  事件时间线（总长 {total:.1f}s，每格 {total / width:.2f}s）")
-    for key in EVENT_KEYS:
+    for key in list(frames[0]["scores"].keys()):
         smoothed = smooth(frames, key)
-        thr = RULES[key]["threshold"]
+        thr = rule_for(key)["threshold"]
         line = "".join("#" if v >= thr else "." for v in
                        [smoothed[min(int(i * len(smoothed) / width),
                                      len(smoothed) - 1)] for i in range(width)])
-        print(f"    {CLASSES[key]:<9} |{line}|")
+        print(f"    {label_for(key):<9} |{line}|")
     print(f"    {'':<9} 检测到 {len(events)} 个事件：")
     for evt in events:
         icon = LEVEL_ICON[evt["level"]]
@@ -357,7 +387,7 @@ def main():
     if total_events:
         from collections import Counter
         cnt = Counter(e["type"] for r in results for e in r["events"])
-        print("        按类型：" + "、".join(f"{CLASSES[k]} {v}" for k, v in cnt.items()))
+        print("        按类型：" + "、".join(f"{label_for(k)} {v}" for k, v in cnt.items()))
 
     out = Path(args.json) if args.json else (REPORTS_DIR / "events.json")
     out.parent.mkdir(parents=True, exist_ok=True)

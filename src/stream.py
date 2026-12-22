@@ -18,7 +18,7 @@ import numpy as np
 
 from config import HOP_SEC, REPORTS_DIR, SAMPLE_RATE, WIN_SEC
 from infer import classify, load_tagger, resolve_map
-from pipeline import RULES, STATS, decide
+from pipeline import RULES, STATS, decide, rule_for
 
 HISTORY_SEC = 12.0          # 判定时回溯多少秒的窗口
 CLIP_DIR = REPORTS_DIR / "clips"
@@ -173,7 +173,7 @@ class StreamingDetector:
                 for evt in events:
                     abs_s = base + evt["start"]
                     last = self.last_emit.get(evt["type"], -1e9)
-                    if abs_s <= last + RULES[evt["type"]]["cooldown"] * 0.5:
+                    if abs_s <= last + rule_for(evt["type"])["cooldown"] * 0.5:
                         continue          # 同一个事件已经报过
                     new_events.append(
                         self._emit(evt, base, ring_audio, ring_start_abs))

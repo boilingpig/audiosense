@@ -259,6 +259,7 @@ def score_model(y, sr, tagger, labels, label_map):
 # ---------------------------------------------------------------- 迁移学习分类器
 CLF = {"model": None, "labels": None, "loaded": False}
 USE_CLASSIFIER = True       # 训练好分类器后置 True；--no-clf 可强制回到规则版
+USE_CUSTOM = True           # 是否启用「少样本新类」旁路（评测时可置 False）
 
 
 def load_classifier():
@@ -357,6 +358,33 @@ def classify(y, sr=SAMPLE_RATE, tagger=None, labels=None, label_map=None,
                     info["mode"] = "clf"
                     info["clf_proba"] = {k: round(v, 3) for k, v in p.items()}
                     info["source"] = {k: "clf" for k in EVENT_KEYS}
+
+            # ---- 少样本新类（方案 A：嵌入质心 + 相对判断）----
+            if USE_CUSTOM and emb is not None and emb.size:
+                try:
+                    import custom_classes as cc
+                    if cc.has_classes():
+                        c_sims, base_max = cc.score_relative(emb)
+                        c_rules = cc.rules()
+                        hit = {}
+                        for k, s in c_sims.items():
+                            thr = float(c_rules.get(k, {}).get("threshold", 0.7))
+                            # 两个条件：够像（绝对阈值），且比最像的基础类还像（相对判断）
+                            if s >= thr and s >= base_max:
+                                hit[k] = s
+                        for k in c_sims:
+                            scores[k] = 0.0
+                        if hit:
+                            best_k = max(hit, key=hit.get)
+                            best_s = hit[best_k]
+                            # 用户教过的新类优先：压掉基础类的得分，避免同一段声音被报成两类
+                            for k in EVENT_KEYS:
+                                scores[k] = min(scores[k], 0.30 * (1.0 - best_s))
+                            scores[best_k] = best_s
+                            info["custom_hit"] = {best_k: round(best_s, 3)}
+                            info["mode"] = "custom"
+                except Exception as exc:
+                    info["custom_error"] = str(exc)
         except Exception as exc:
             info["model_error"] = str(exc)
             if not CLF.get("warned"):
@@ -367,6 +395,17 @@ def classify(y, sr=SAMPLE_RATE, tagger=None, labels=None, label_map=None,
     info["label"] = max(scores, key=scores.get)
     info["score"] = scores[info["label"]]
     return scores, info
+
+
+def display_label(key):
+    """类别 key -> 中文显示名（内置四类查 CLASSES，自定义类别查注册表）。"""
+    if key in CLASSES:
+        return CLASSES[key]
+    try:
+        import custom_classes
+        return custom_classes.label_of(key) or key
+    except Exception:
+        return key
 
 
 def main():
@@ -433,7 +472,7 @@ def main():
                 else:
                     tag = "  <- 信号处理（融合保底）"
             bar = "#" * int(val * 30)
-            print(f"  {CLASSES[key]:<9} {val:5.3f} |{bar:<30}|{tag}")
+            print(f"  {display_label(key):<12} {val:5.3f} |{bar:<30}|{tag}")
         if info["mode"] == "clf":
             proba = info.get("clf_proba", {})
             if proba:

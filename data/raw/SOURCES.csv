@@ -48,3 +48,12 @@ quarrel_07.wav,quarrel,FSD50K:Shout,223521.wav,"FSD50K (Fonseca et al. 2022, CC-
 quarrel_08.wav,quarrel,FSD50K:Shout,223527.wav,"FSD50K (Fonseca et al. 2022, CC-BY) via hf-mirror"
 quarrel_09.wav,quarrel,SYNTHETIC-mix,quarrel_01.wav+quarrel_02.wav,两段 FSD50K 喊叫叠加合成（数据增强，非原始录音）
 quarrel_10.wav,quarrel,SYNTHETIC-mix,quarrel_03.wav+quarrel_04.wav,两段 FSD50K 喊叫叠加合成（数据增强，非原始录音）
+doorbell_01.wav,doorbell,FSD50K:Doorbell,100634.wav,"FSD50K (Fonseca et al. 2022, CC-BY) via hf-mirror"
+doorbell_02.wav,doorbell,FSD50K:Doorbell,106803.wav,"FSD50K (Fonseca et al. 2022, CC-BY) via hf-mirror"
+doorbell_03.wav,doorbell,FSD50K:Doorbell,110165.wav,"FSD50K (Fonseca et al. 2022, CC-BY) via hf-mirror"
+dog_01.wav,dog,FSD50K:Dog,100124.wav,"FSD50K (Fonseca et al. 2022, CC-BY) via hf-mirror"
+dog_02.wav,dog,FSD50K:Dog,100795.wav,"FSD50K (Fonseca et al. 2022, CC-BY) via hf-mirror"
+dog_03.wav,dog,FSD50K:Dog,103300.wav,"FSD50K (Fonseca et al. 2022, CC-BY) via hf-mirror"
+laugh_01.wav,laugh,FSD50K:Laughter,101673.wav,"FSD50K (Fonseca et al. 2022, CC-BY) via hf-mirror"
+laugh_02.wav,laugh,FSD50K:Laughter,102839.wav,"FSD50K (Fonseca et al. 2022, CC-BY) via hf-mirror"
+laugh_03.wav,laugh,FSD50K:Laughter,103592.wav,"FSD50K (Fonseca et al. 2022, CC-BY) via hf-mirror"

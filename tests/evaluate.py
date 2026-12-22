@@ -92,8 +92,11 @@ def main():
                     help="禁用训练好的分类器，走规则版（用于对照实验）")
     args = ap.parse_args()
 
+    # 评测只针对内置四类，关闭「少样本自定义类别」旁路，避免污染混淆矩阵
+    import infer as _infer
+    _infer.USE_CUSTOM = False
+
     if args.no_clf:
-        import infer as _infer
         _infer.USE_CLASSIFIER = False
         print("[对照] 已禁用嵌入分类器，使用规则版")
 

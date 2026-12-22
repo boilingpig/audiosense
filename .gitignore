@@ -16,12 +16,17 @@ models/*.onnx
 data/raw/*.wav
 data/eval/*.wav
 data/eval_holdout/*.wav
+data/uploads/
 data/_selftest/
 data/processed/
 data/embeddings.npz
 data/_fsd/
 reports/clips/
 *.tmp
+
+# 用户注册的自定义类别（运行时产物；base_centroids.npy 是固定派生文件，要传）
+models/custom_classes.json
+models/custom_centroids.npy
 
 # 但素材来源清单要传（报告要引用）
 !data/raw/SOURCES.csv

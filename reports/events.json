@@ -3,22 +3,22 @@
     {
       "file": "cry_02.wav",
       "duration": 5.0,
-      "mode": "fusion",
+      "mode": "clf",
       "events": [
         {
           "start": 0.0,
-          "end": 2.5,
-          "duration": 2.5,
+          "end": 5.0,
+          "duration": 5.0,
           "type": "cry",
           "label": "哭泣",
-          "score": 0.7,
+          "score": 1.0,
           "level": "info",
-          "peak_time": 0.0,
+          "peak_time": 1.5,
           "evidence": {
-            "rms_db": -12.8,
-            "transient": 3.4,
-            "harmonicity": 0.824,
-            "flux": 0.371
+            "rms_db": -18.0,
+            "transient": 20.1,
+            "harmonicity": 0.576,
+            "flux": 0.257
           },
           "id": 1
         }
@@ -27,204 +27,109 @@
         {
           "start": 0.0,
           "scores": {
-            "cry": 0.7,
-            "quarrel": 0.46773101948201656,
-            "impact": 0.0,
-            "machine": 0.009811201602298984
+            "cry": 0.9991863369941711,
+            "quarrel": 0.000813525402918458,
+            "impact": 3.470984566433799e-08,
+            "machine": 7.325201914227392e-14,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         },
         {
           "start": 0.5,
           "scores": {
-            "cry": 0.7,
-            "quarrel": 0.42257447756037436,
-            "impact": 0.0,
-            "machine": 0.0
+            "cry": 0.999804675579071,
+            "quarrel": 0.00019433522538747638,
+            "impact": 1.0382890991422755e-07,
+            "machine": 3.949088252182308e-15,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         },
         {
           "start": 1.0,
           "scores": {
-            "cry": 0.25771666795964254,
-            "quarrel": 0.45654063339075507,
-            "impact": 0.0,
-            "machine": 0.0
+            "cry": 0.9999998807907104,
+            "quarrel": 1.1626363516370475e-07,
+            "impact": 7.49267647925933e-10,
+            "machine": 6.942787960038398e-20,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         },
         {
           "start": 1.5,
           "scores": {
-            "cry": 0.10712241381406784,
-            "quarrel": 0.5137302836251999,
-            "impact": 0.0,
-            "machine": 0.01401616986473965
+            "cry": 0.9992876648902893,
+            "quarrel": 0.00031411086092703044,
+            "impact": 4.200416299227072e-07,
+            "machine": 5.268108709953912e-15,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         },
         {
           "start": 2.0,
           "scores": {
-            "cry": 0.11296704640638902,
-            "quarrel": 0.5323328406506079,
-            "impact": 0.0,
-            "machine": 0.0
+            "cry": 0.9996364116668701,
+            "quarrel": 0.0003344476572237909,
+            "impact": 6.6078467142460795e-09,
+            "machine": 2.1845651644980535e-05,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         },
         {
           "start": 2.5,
           "scores": {
-            "cry": 0.9696798100600416,
-            "quarrel": 0.3715746653450874,
-            "impact": 0.0,
-            "machine": 0.0625948037278307
+            "cry": 0.923701286315918,
+            "quarrel": 0.07629872858524323,
+            "impact": 1.7504676819157794e-08,
+            "machine": 9.125348393590471e-11,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         },
         {
           "start": 3.0,
           "scores": {
-            "cry": 0.6730437245002061,
-            "quarrel": 0.35933427459645156,
-            "impact": 0.0,
-            "machine": 0.036853985750456966
+            "cry": 0.743689239025116,
+            "quarrel": 0.25629276037216187,
+            "impact": 5.8289298721092564e-08,
+            "machine": 6.857980294761035e-10,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         },
         {
           "start": 3.5,
           "scores": {
-            "cry": 0.7364064183345729,
-            "quarrel": 0.44196224734982215,
-            "impact": 0.0,
-            "machine": 0.028282766859653193
+            "cry": 0.9999988079071045,
+            "quarrel": 1.2082422244930058e-06,
+            "impact": 2.0352641447174413e-11,
+            "machine": 1.0200459997066619e-13,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         },
         {
           "start": 4.0,
           "scores": {
-            "cry": 0.9322640206907407,
-            "quarrel": 0.428903409048077,
-            "impact": 0.0,
-            "machine": 0.06612748815230725
-          }
-        }
-      ]
-    },
-    {
-      "file": "impact_02.wav",
-      "duration": 5.0,
-      "mode": "fusion",
-      "events": [
-        {
-          "start": 0.42,
-          "end": 0.92,
-          "duration": 0.5,
-          "type": "impact",
-          "label": "撞击/掉落",
-          "score": 0.67,
-          "level": "critical",
-          "peak_time": 0.52,
-          "evidence": {
-            "rms_db": -12.9,
-            "transient": 1.9,
-            "peak_db": -9.4
-          },
-          "id": 1
-        },
-        {
-          "start": 0.93,
-          "end": 1.43,
-          "duration": 0.5,
-          "type": "impact",
-          "label": "撞击/掉落",
-          "score": 0.598,
-          "level": "critical",
-          "peak_time": 1.03,
-          "evidence": {
-            "rms_db": -22.2,
-            "transient": 12.6,
-            "peak_db": -13.5
-          },
-          "id": 2
-        }
-      ],
-      "windows": [
-        {
-          "start": 0.0,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 0.6423510909080505,
-            "machine": 0.0
-          }
-        },
-        {
-          "start": 0.5,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 0.6703126430511475,
-            "machine": 0.0
-          }
-        },
-        {
-          "start": 1.0,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.44284301512095525,
-            "impact": 0.5984624028205872,
-            "machine": 0.006896707648677489
-          }
-        },
-        {
-          "start": 1.5,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.4261449303189141,
-            "impact": 0.29310062584372787,
-            "machine": 0.0
-          }
-        },
-        {
-          "start": 2.0,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.4701487590065816,
-            "impact": 0.23737993731112544,
-            "machine": 0.0
-          }
-        },
-        {
-          "start": 2.5,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.23475359894999853,
-            "impact": 0.0,
-            "machine": 0.0
-          }
-        },
-        {
-          "start": 3.0,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.18303826893428812,
-            "impact": 0.0,
-            "machine": 0.0
-          }
-        },
-        {
-          "start": 3.5,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.3,
-            "impact": 0.0,
-            "machine": 0.0
-          }
-        },
-        {
-          "start": 4.0,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.3,
-            "impact": 0.0,
-            "machine": 0.0
+            "cry": 0.999685525894165,
+            "quarrel": 0.00024375446082558483,
+            "impact": 5.729786494157452e-07,
+            "machine": 4.838031364418072e-11,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         }
       ]

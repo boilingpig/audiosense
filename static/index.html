@@ -122,6 +122,9 @@
     <h2>四类事件实时得分</h2>
     <div id="scores"></div>
 
+    <h2>自定义类别得分</h2>
+    <div id="customScores"></div>
+
     <h2>最近 60 秒</h2>
     <div class="timeline" id="timeline"></div>
   </section>
@@ -131,6 +134,20 @@
     <div class="events" id="events">
       <div class="empty">等待事件…（拍一下手 / 说句话试试）</div>
     </div>
+  </section>
+
+  <section class="panel" style="grid-column: 1 / -1">
+    <h2>自定义新类别 · 少样本注册（上传一段干净录音，就能教它认识新声音）</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+      <input id="customName" placeholder="类别名，如：敲锣"
+             style="background:#0d1524;color:#e8eef8;border:1px solid #2b3a55;border-radius:8px;padding:6px 8px;font-size:13px" />
+      <input type="file" id="customFile" accept="audio/*"
+             style="color:#8ba0bd;font-size:12px" />
+      <button id="customBtn" onclick="registerCustom()"
+              style="background:#2b6cb0;color:#fff;border:0;border-radius:8px;padding:6px 14px;cursor:pointer;font-size:13px">上传并注册</button>
+      <span id="customMsg" class="tag"></span>
+    </div>
+    <div id="customList" class="tag" style="margin-top:8px"></div>
   </section>
 </main>
 
@@ -188,7 +205,7 @@ function clearEvents() {
 }
 
 function renderEvent(evt, prepend) {
-  const cfg = TYPES[evt.type] || { name: evt.label, color: "#64748b" };
+  const cfg = TYPES[evt.type] || { name: evt.label, color: evt.color || "#64748b" };
   const div = document.createElement("div");
   div.className = "evt";
   div.style.borderLeftColor = cfg.color;
@@ -210,10 +227,10 @@ function renderEvent(evt, prepend) {
   });
 }
 
-function tick(type) {
+function tick(type, color) {
   const grid = $("timeline").children;
   for (let i = TICKS - 1; i > 0; i--) grid[i].style.background = grid[i - 1].style.background;
-  grid[TICKS - 1].style.background = type ? (TYPES[type]?.color || "#64748b") : "#0d1524";
+  grid[TICKS - 1].style.background = type ? (color || TYPES[type]?.color || "#64748b") : "#0d1524";
 }
 
 async function loadSources() {
@@ -284,6 +301,11 @@ function connect() {
         el.fill.style.width = (v * 100).toFixed(0) + "%";
         el.val.textContent = v.toFixed(2);
       }
+      for (const [key, el] of Object.entries(customScoreEls)) {
+        const v = (msg.scores && msg.scores[key]) || 0;
+        el.fill.style.width = (v * 100).toFixed(0) + "%";
+        el.val.textContent = v.toFixed(2);
+      }
       // 麦克风模式下的"没信号"提示
       if (currentKind === "mic") {
         silentFrames = (msg.rms_db ?? 0) < -60 ? silentFrames + 1 : 0;
@@ -291,7 +313,7 @@ function connect() {
       }
     } else if (msg.type === "event") {
       renderEvent(msg.event, true);
-      tick(msg.event.type);
+      tick(msg.event.type, msg.event.color);
     }
   };
   setInterval(() => {
@@ -300,7 +322,73 @@ function connect() {
 }
 
 setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("zh-CN"); }, 1000);
+
+// ---------------- 自定义类别（少样本注册，方案 A）----------------
+const customScoreEls = {};
+
+function ensureCustomScoreBar(c) {
+  if (customScoreEls[c.key]) return;
+  const wrap = document.createElement("div");
+  wrap.className = "score";
+  wrap.innerHTML = `<div class="score-top"><span>${c.name}</span><span id="cv-${c.key}">0.00</span></div>
+    <div class="score-bar"><div class="score-fill" id="cf-${c.key}" style="background:${c.color}"></div></div>`;
+  $("customScores").appendChild(wrap);
+  customScoreEls[c.key] = { fill: $("cf-" + c.key), val: $("cv-" + c.key) };
+}
+
+async function loadCustom() {
+  try {
+    const j = await (await fetch("/api/custom")).json();
+    const box = $("customList");
+    box.innerHTML = "";
+    for (const c of j.classes) {
+      ensureCustomScoreBar(c);
+      const row = document.createElement("div");
+      row.className = "evt";
+      row.style.borderLeftColor = c.color;
+      row.innerHTML = `<div class="time">${Number(c.threshold).toFixed(2)}</div>
+        <div><div class="name" style="color:${c.color}">${c.name}
+          <span class="meta">· 样本 ${c.samples} · 阈值 ${c.threshold}</span></div>
+          <div class="meta">创建于 ${c.created_at || "-"}</div></div>
+        <div><button>删除</button></div>`;
+      row.querySelector("button").addEventListener("click", async () => {
+        await fetch("/api/custom/remove", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: c.name }),
+        });
+        delete customScoreEls[c.key];
+        row.remove();
+      });
+      box.appendChild(row);
+    }
+    if (!j.classes.length) {
+      box.textContent = "还没有自定义类别。上传一段干净录音，填个名字，点「上传并注册」。";
+    }
+  } catch (e) { console.warn("loadCustom", e); }
+}
+
+async function registerCustom() {
+  const name = $("customName").value.trim();
+  const f = $("customFile").files[0];
+  if (!name) return alert("请填写类别名");
+  if (!f) return alert("请选择一个录音文件（wav/mp3/m4a 都行）");
+  $("customMsg").textContent = "注册中（提取嵌入约 1~3 秒）…";
+  const fd = new FormData();
+  fd.append("file", f);
+  fd.append("name", name);
+  try {
+    const r = await fetch("/api/custom/add", { method: "POST", body: fd });
+    const j = await r.json();
+    if (!j.ok) { $("customMsg").textContent = "失败：" + (j.error || "未知错误"); return; }
+    $("customMsg").textContent = `已注册「${j["class"].name}」：${j.windows} 个窗口，自动阈值 ${j["class"].threshold}`;
+    $("customName").value = "";
+    $("customFile").value = "";
+    await loadCustom();
+  } catch (e) { $("customMsg").textContent = "失败：" + e.message; }
+}
+
 loadSources();
+loadCustom();
 connect();
 </script>
 </body>

@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"            # 原始录音：cry_01.wav / quarrel_02.wav ...
 PROCESSED_DIR = DATA_DIR / "processed"  # 滑窗切片后的结果
+UPLOAD_DIR = DATA_DIR / "uploads"     # 网页上传的录音（用户输入 -> 保存 -> 识别）
 MODELS_DIR = ROOT / "models"
 REPORTS_DIR = ROOT / "reports"
 FIGS_DIR = REPORTS_DIR / "figs"       # 交付给报告的图片
