@@ -360,10 +360,28 @@ async def calibrate_env(req: CalibrateReq):
         else:
             secs = max(1.0, min(float(req.seconds), 30.0))
             det = SESSION.detector
-            if SESSION.kind == "mic" and det is not None and \
-                    det.total >= int(secs * SAMPLE_RATE):
-                y = det.ring.tail(secs)
-                source = "mic(ring)"
+            need = int(secs * SAMPLE_RATE)
+            if SESSION.kind == "mic" and det is not None:
+                # 麦克风会话已经在跑：等待环形缓冲里攒够"新鲜"的 secs 秒再取，
+                # 不能直接拿旧缓冲瞬间返回（否则界面看起来"刚开始就结束"）。
+                start_total = det.total
+                deadline = time.time() + secs + 6.0
+                while time.time() < deadline:
+                    if SESSION.kind != "mic" or SESSION.detector is not det:
+                        break
+                    if det.total - start_total >= need:
+                        break
+                    await asyncio.sleep(0.2)
+                if det.total - start_total >= need:
+                    y = det.ring.tail(secs)
+                    source = "mic(live)"
+                elif det.total >= need:
+                    y = det.ring.tail(secs)
+                    source = "mic(ring)"
+                else:
+                    y = await run_in_threadpool(calibration.record_mic, secs,
+                                                MODEL.get("device"))
+                    source = "mic"
             else:
                 y = await run_in_threadpool(calibration.record_mic, secs,
                                             MODEL.get("device"))

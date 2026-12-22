@@ -1501,7 +1501,8 @@ async function loadCalibration() {
 async function learnEnvironment() {
   const name = $("calName").value.trim() || "宿舍";
   const seconds = Number($("calSeconds").value) || 8;
-  $("calMsg").textContent = "正在采样 " + seconds + " 秒并学习底噪…";
+  $("calMsg").textContent = "正在采样 " + seconds + " 秒并学习底噪（请保持环境安静）…";
+  $("calBtn").disabled = true;
   try {
     const res = await fetch("/api/calibrate", {
       method: "POST",
@@ -1516,6 +1517,8 @@ async function learnEnvironment() {
     renderModelLine();
   } catch (err) {
     $("calMsg").textContent = "失败：" + err.message;
+  } finally {
+    $("calBtn").disabled = false;
   }
 }
 
