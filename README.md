@@ -116,6 +116,28 @@ python _tools\train_8cls.py --train   --backbone ced
 - **事件查询与告警聚合**：按类型/等级/时间筛选事件明细（分页）、查看 30 秒聚合后的告警列表、导出 CSV
 - **历史统计**：最近 24 小时按小时分布与按类型累计（来自 SQLite）
 
+### 方案 0：采集测试样本 + 漏报/误判归因
+
+不确定"识别不准"是模型分数低，还是被阈值/门控/校准挡住时，先采一小批带标签样本做归因：
+
+```powershell
+# 1) 查看非摄像头输入设备
+python _tools\collect_samples.py --list
+
+# 2) 采集带标签样本（存到 data/feedback/<标签>/）
+python _tools\collect_samples.py --label 哭泣 --seconds 3 --count 5 --device 2
+python _tools\collect_samples.py --label 交谈 --seconds 4 --count 5 --device 2
+python _tools\collect_samples.py --label 安静 --seconds 8 --count 3 --device 2
+# 标签支持中文别名：哭泣/交谈/撞击/拍桌/机器/玻璃/警报/敲门/水声/安静/说话/背景…
+
+# 3) 归因分析（逐窗分数、物理门控、环境校准、投票/最短持续、类别混淆）
+python _tools\diagnose_samples.py
+python _tools\diagnose_samples.py --include-uploads   # 连同上传过的录音一起诊断
+python _tools\diagnose_samples.py --no-calibration    # 排除环境校准影响做对照
+```
+
+输出每个文件的判定（命中/漏报/误判/误报）、Top-3 类别得分、未命中原因与每个标签的汇总表，并给出归因建议（分数不够 / 门控挡住 / 投票太严 / 类别混淆），同时写入 `reports/diagnose_feedback.json`。
+
 ### 命令行示例
 
 ```powershell

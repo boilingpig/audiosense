@@ -47,6 +47,9 @@ data/_ambient/
 data/_frame_shards/
 # 网页上传的录音
 data/uploads/
+# 方案0：带标签的测试/反馈样本（自己录的模仿声/负样本）与诊断报告
+data/feedback/
+reports/diagnose_feedback.json
 # 环境自校准画像（运行时产物）
 data/profiles/
 # SQLite 事件库（含 WAL/SHM）
