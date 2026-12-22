@@ -354,7 +354,7 @@ FUSION_WEIGHT = {
 MODEL_SILENT = 0.05   # 模型概率低于此值视为"模型不表态"
 
 # 模型否决清单：模型高置信度认出这些"非告警声"时，压掉信号处理路的误报
-# （键盘声会被信号处理判成"激烈人声"0.47，模型能给出 Typewriter/Typing）。
+# （键盘声会被信号处理判成"交谈"0.47，模型能给出 Typewriter/Typing）。
 VETO_LABELS = {"Typewriter", "Typing", "Computer keyboard", "Keys jangling",
                "Mouse", "Clicking", "Clickety-clack"}
 VETO_MIN_SCORE = 0.15

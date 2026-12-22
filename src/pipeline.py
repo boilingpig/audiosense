@@ -245,7 +245,7 @@ def decide(frames, sensitivity=1.0, y=None, sr=SAMPLE_RATE):
         return events
     STATS["silence_skipped"] = False
 
-    # ---- VAD 前置过滤：压制"正常说话被误判成哭泣/激烈人声" ----
+    # ---- VAD 前置过滤：压制"正常说话被误判成哭泣/机器异响" ----
     # 是平稳说话时把这两类得分压到 25%（见 vad.py）；VAD 不可用则自动跳过。
     try:
         import vad
@@ -313,7 +313,7 @@ def suppress_overlaps(events):
                   and o["start"] < evt["end"] and evt["start"] < o["end"]
                   for o in kept)
         if not hit and evt["type"] in PRIORITY_OVER:
-            # 哭声/机器声比"激烈人声"更特异：得分不低于它时保留前者
+            # 哭声/机器声比"交谈"更特异：得分不低于它时保留前者
             hit = any(o["type"] in PRIORITY_OVER[evt["type"]]
                       and o["score"] >= evt["score"]
                       and o["start"] < evt["end"] and evt["start"] < o["end"]

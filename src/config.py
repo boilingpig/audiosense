@@ -61,10 +61,10 @@ FEATURE_HOP = 160     # 10ms 一帧，只用于画图和分析
 # ---------------- 业务类别（文件名前缀必须用这些 key）----------------
 CLASSES = {
     "cry": "哭泣",
-    # v7 从「争吵」改名：训练数据是 RAVDESS 单人愤怒朗读，不是两人争吵；
-    # AudioSet 也没有 Quarrel 标签。宿舍实测静音/说话/假哭/拍桌全被判成争吵，
-    # 所以如实改名为「激烈人声」。
-    "quarrel": "激烈人声",
+    # key 仍沿用 quarrel（兼容探针与历史数据），显示名改为「交谈」。
+    # 注意：探针训练数据是 RAVDESS 愤怒语音 + ScreamDB，模型对平静交谈得分很低，
+    # 当前阈值 0.92 主要拦截高声/激烈人声，平静交谈通常判为 none。
+    "quarrel": "交谈",
     "impact": "撞击/掉落",
     "machine": "机器异响",
     # v3 新增：四类都有明确的现实用途，且都是 AudioSet 原生类别
@@ -105,7 +105,7 @@ AUDIOSET_EVENT_MAP = {
             _alias("Baby cry, infant cry", "Baby cry"),
             "Whimper",
             _alias("Wail, moan", "Wail")],
-    # 激烈人声：喊叫 + 多人杂乱说话
+    # 交谈/人声：喊叫 + 多人说话
     "quarrel": ["Shout", "Yell", "Bellow", "Children shouting", "Screaming",
                 "Chatter",
                 _alias("Hubbub, speech noise, speech babble", "Hubbub")],
