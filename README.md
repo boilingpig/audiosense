@@ -138,6 +138,13 @@ python _tools\diagnose_samples.py --no-calibration    # 排除环境校准影响
 
 输出每个文件的判定（命中/漏报/误判/误报）、Top-3 类别得分、未命中原因与每个标签的汇总表，并给出归因建议（分数不够 / 门控挡住 / 投票太严 / 类别混淆），同时写入 `reports/diagnose_feedback.json`。
 
+上传过的录音可以按备注类别整理成规范文件名（并同步更新 `data/uploads/index.csv`）：
+
+```powershell
+python _tools\organize_uploads.py            # 预览
+python _tools\organize_uploads.py --apply    # 执行：up_xxx.wav -> 敲门_01.wav / 交谈_01.wav ...
+```
+
 ### 命令行示例
 
 ```powershell
