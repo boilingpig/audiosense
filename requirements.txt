@@ -40,6 +40,8 @@ scikit-learn>=1.4
 # ---------- 阶段4：Web 服务与实时推送 ----------
 fastapi>=0.110
 uvicorn[standard]>=0.29
+# 网页上传录音 / 自定义新类注册接口使用 Form/File 表单，FastAPI 需要它
+python-multipart>=0.0.9
 
 # ---------- 阶段5：SED 标准评测 ----------
 # sed_eval 依赖 dcase_util，后者仍 import pkg_resources，
@@ -59,5 +61,5 @@ pyarrow>=16,<18
 silero-vad>=5.0
 onnxruntime>=1.16
 
-# 注：v1 里的 python-multipart 已删除 —— 全项目没有任何 Form()/File()/UploadFile
-# 使用了它，属于无用依赖（且它要求 Python>=3.11，会挡住 3.10 用户）。
+# 注：v1 里的 python-multipart 曾因无 Form()/File()/UploadFile 用法被删除；
+# 上传录音与自定义新类注册接口引入后已恢复依赖。

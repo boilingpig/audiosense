@@ -32,6 +32,14 @@
 > 与其报一个"窗口级 90% 准确率"的虚高数字，不如把瓶颈量化清楚。
 > 这是本项目 v2 相对 v1 最重要的改进。
 
+### 更多文档
+
+- [自定义新类注册-实验记录](docs/自定义新类注册-实验记录.md) —— 少样本注册方案 A 的原理与实测
+- [工作量清单与实验记录](docs/工作量清单与实验记录.md)
+- [项目制作全过程](docs/项目制作全过程.md)
+- [答辩速成-讲人话版](docs/答辩速成-讲人话版.md)
+- `docs/2.详细设计与实现文档_环境音频智能情绪识别系统.docx`
+
 ---
 
 ## 五分钟跑通（从零到能演示）
@@ -224,13 +232,22 @@ python src\server.py --port 8010 --backbone panns
 |---|---|
 | `GET /` | 网页 |
 | `GET /api/status` | 当前音源、事件数、判定参数（前端用它画阈值刻度） |
-| `GET /api/sources` | 可回放素材（自录 `data/raw` + 公开评测集 `data/eval_desed`） |
+| `GET /api/sources` | 可回放素材（自录 `data/raw` + DESED + ESC-50 + 上传 `data/uploads`） |
 | `POST /api/switch` | 切换音源 `{"mode":"mic"}` / `{"mode":"replay","file":"...","loop":true}` |
+| `POST /api/upload` | 上传录音（file + 可选 label）→ 保存到 `data/uploads` 并离线识别 |
+| `GET /api/uploads` | 最近上传记录 |
+| `GET /api/custom` | 自定义新类列表 |
+| `POST /api/custom/add` | 上传一段干净录音注册新类（少样本：嵌入质心 + 余弦相似度） |
+| `POST /api/custom/remove` | 删除自定义新类 |
 | `GET /api/events` | 历史事件 |
 | `GET /audio/{id}` | 事件音频片段 |
 | `WS /ws` | 实时推送 `frame`（20 帧/秒）与 `event` |
 
 无浏览器环境可用 `python _tools\smoke_server.py --port 8000` 验证 REST 与事件产生。
+
+**上传录音与自定义新类（少样本注册）**：网页底部可上传一段录音直接识别；也可以上传一段 ≥2 秒的干净录音并起名，把它注册为一个新事件类别（`src/custom_classes.py`，嵌入质心 + 相对判断，无需重训模型）。
+命令行等价：`python src\custom_classes.py add 敲锣 data\raw\xxx.wav`。
+方案原理与实测见 [自定义新类注册-实验记录](docs/自定义新类注册-实验记录.md)。
 
 ### 阶段 5：评测
 

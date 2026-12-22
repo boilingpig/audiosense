@@ -19,7 +19,7 @@ import numpy as np
 from backbones import load_backbone
 from config import BACKBONE, HOP_SEC, REPORTS_DIR, SAMPLE_RATE, WIN_SEC
 from infer import EVENT_KEYS, classify, resolve_map
-from pipeline import RULES, decide
+from pipeline import RULES, decide, rule_for
 
 # 麦克风设备探测结果的全局记录（供 /api/status 展示，方便用户自查）
 # 为什么要把这个暴露出去：之前"什么都识别不出来"排查了半天，
@@ -141,6 +141,8 @@ class StreamingDetector:
             "evidence": evt.get("evidence", {}),
             "clip": f"/audio/{eid}" if saved else None,
         }
+        if evt.get("color"):
+            item["color"] = evt["color"]
         self.events.append(item)
         self.last_emit[evt["type"]] = item["start"]
         return item
@@ -250,7 +252,7 @@ class StreamingDetector:
                 for evt in events:
                     abs_s = base + evt["start"]
                     last = self.last_emit.get(evt["type"], -1e9)
-                    if abs_s <= last + RULES[evt["type"]]["cooldown"] * 0.5:
+                    if abs_s <= last + rule_for(evt["type"])["cooldown"] * 0.5:
                         continue          # 同一个事件已经报过
                     new_events.append(
                         self._emit(evt, base, ring_audio, ring_start_abs))

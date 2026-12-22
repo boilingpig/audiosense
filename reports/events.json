@@ -1,213 +1,135 @@
 {
   "results": [
     {
-      "file": "1Ro0FgMWTUE_120_130.wav",
-      "duration": 10.0,
+      "file": "cry_02.wav",
+      "duration": 5.0,
       "mode": "clf",
       "events": [
         {
-          "start": 8.06,
-          "end": 8.56,
-          "duration": 0.5,
-          "type": "impact",
-          "label": "撞击/掉落",
-          "score": 0.973,
-          "level": "critical",
-          "peak_time": 8.16,
+          "start": 0.0,
+          "end": 5.0,
+          "duration": 5.0,
+          "type": "cry",
+          "label": "哭泣",
+          "score": 1.0,
+          "level": "info",
+          "peak_time": 1.5,
           "evidence": {
-            "rms_db": -28.4,
-            "transient": 4.7,
-            "peak_db": -20.6
+            "rms_db": -18.0,
+            "transient": 20.1,
+            "harmonicity": 0.576,
+            "flux": 0.257
           },
           "id": 1
-        },
-        {
-          "start": 8.41,
-          "end": 8.91,
-          "duration": 0.5,
-          "type": "impact",
-          "label": "撞击/掉落",
-          "score": 0.954,
-          "level": "critical",
-          "peak_time": 8.51,
-          "evidence": {
-            "rms_db": -29.1,
-            "transient": 11.9,
-            "peak_db": -20.4
-          },
-          "id": 2
         }
       ],
       "windows": [
         {
           "start": 0.0,
           "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 9.855537235198786e-06,
-            "machine": 0.8445082826912933
+            "cry": 0.9991863369941711,
+            "quarrel": 0.000813525402918458,
+            "impact": 3.470984566433799e-08,
+            "machine": 7.325201914227392e-14,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         },
         {
           "start": 0.5,
           "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 3.855153864740505e-10,
-            "machine": 0.89968164554571
+            "cry": 0.999804675579071,
+            "quarrel": 0.00019433522538747638,
+            "impact": 1.0382890991422755e-07,
+            "machine": 3.949088252182308e-15,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         },
         {
           "start": 1.0,
           "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 2.636326921275763e-05,
-            "machine": 0.6545813534157298
+            "cry": 0.9999998807907104,
+            "quarrel": 1.1626363516370475e-07,
+            "impact": 7.49267647925933e-10,
+            "machine": 6.942787960038398e-20,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         },
         {
           "start": 1.5,
           "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 0.08959145862733493,
-            "machine": 1.9740434248657647e-07
+            "cry": 0.9992876648902893,
+            "quarrel": 0.00031411086092703044,
+            "impact": 4.200416299227072e-07,
+            "machine": 5.268108709953912e-15,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         },
         {
           "start": 2.0,
           "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 1.248340212841225e-05,
-            "machine": 2.500339111312264e-06
+            "cry": 0.9996364116668701,
+            "quarrel": 0.0003344476572237909,
+            "impact": 6.6078467142460795e-09,
+            "machine": 2.1845651644980535e-05,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         },
         {
           "start": 2.5,
           "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 1.3359012978109981e-09,
-            "machine": 0.1
+            "cry": 0.923701286315918,
+            "quarrel": 0.07629872858524323,
+            "impact": 1.7504676819157794e-08,
+            "machine": 9.125348393590471e-11,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         },
         {
           "start": 3.0,
           "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 6.548036852648007e-11,
-            "machine": 7.223433089508227e-08
+            "cry": 0.743689239025116,
+            "quarrel": 0.25629276037216187,
+            "impact": 5.8289298721092564e-08,
+            "machine": 6.857980294761035e-10,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         },
         {
           "start": 3.5,
           "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 3.2626544358897023e-09,
-            "machine": 0.00014384322975200583
+            "cry": 0.9999988079071045,
+            "quarrel": 1.2082422244930058e-06,
+            "impact": 2.0352641447174413e-11,
+            "machine": 1.0200459997066619e-13,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         },
         {
           "start": 4.0,
           "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 0.005171611521871534,
-            "machine": 2.6934244726487194e-06
-          }
-        },
-        {
-          "start": 4.5,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 2.687616291908973e-05,
-            "machine": 0.8534986812360206
-          }
-        },
-        {
-          "start": 5.0,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 0.00016557669491462784,
-            "machine": 1.3220696236114096e-05
-          }
-        },
-        {
-          "start": 5.5,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 3.37019076183166e-07,
-            "machine": 9.914741041982451e-12
-          }
-        },
-        {
-          "start": 6.0,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 2.1836080277573162e-07,
-            "machine": 1.0016618921652116e-06
-          }
-        },
-        {
-          "start": 6.5,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 2.4020850742021616e-05,
-            "machine": 4.0346015489974324e-07
-          }
-        },
-        {
-          "start": 7.0,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 0.035700560252908166,
-            "machine": 3.7144316813059254e-06
-          }
-        },
-        {
-          "start": 7.5,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 0.9727584567203967,
-            "machine": 1.149403507764549e-05
-          }
-        },
-        {
-          "start": 8.0,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 0.9542115727328244,
-            "machine": 3.6375428651991356e-14
-          }
-        },
-        {
-          "start": 8.5,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 0.828071603122443,
-            "machine": 2.5436361226197577e-08
-          }
-        },
-        {
-          "start": 9.0,
-          "scores": {
-            "cry": 0.0,
-            "quarrel": 0.0,
-            "impact": 0.010944135151097639,
-            "machine": 1.4355217341639804e-07
+            "cry": 0.999685525894165,
+            "quarrel": 0.00024375446082558483,
+            "impact": 5.729786494157452e-07,
+            "machine": 4.838031364418072e-11,
+            "custom:狗叫": 0.0,
+            "custom:笑声": 0.0,
+            "custom:门铃": 0.0
           }
         }
       ]

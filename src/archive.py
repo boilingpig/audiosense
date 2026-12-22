@@ -140,10 +140,14 @@ def stats(hours: int = 24) -> dict:
     for r in recent:
         cross[r.get("type", "?")][r.get("level", "info")] += 1
 
+    by_type_out = {k: by_type.get(k, 0) for k in CLASSES if k != "noise"}
+    for k, v in by_type.items():          # 自定义新类
+        if k and k not in CLASSES:
+            by_type_out[k] = v
     return {
         "hours": hours,
         "total": len(recent),
-        "by_type": {k: by_type.get(k, 0) for k in CLASSES if k != "noise"},
+        "by_type": by_type_out,
         "by_level": dict(by_level),
         "by_hour": by_hour,
         "cross": {k: dict(v) for k, v in cross.items()},
@@ -163,6 +167,10 @@ def timeline(minutes: int = 60, buckets: int = 30) -> dict:
 
     from config import CLASSES
     series = {k: [0] * buckets for k in CLASSES if k != "noise"}
+    for r in rows:                        # 自定义新类也纳入时间线
+        k = r.get("type")
+        if k and k not in series and k != "noise":
+            series[k] = [0] * buckets
 
     for r in rows:
         wt = r.get("wall_time")

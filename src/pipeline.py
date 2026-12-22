@@ -244,19 +244,43 @@ def fill_short_gaps(hits, max_gap=2):
     return out
 
 
+# ---------------------------------------------------------------- 自定义类别支持
+def _custom_rules():
+    try:
+        import custom_classes
+        return custom_classes.rules()
+    except Exception:
+        return {}
+
+
+def rule_for(key):
+    """取某一类的判定规则：内置类别查 RULES，自定义类别查注册表。"""
+    if key in RULES:
+        return RULES[key]
+    return _custom_rules().get(key) or {
+        "threshold": 0.70, "min_duration": 1.0, "cooldown": 10.0,
+        "level": "info", "label": key, "color": "#64748b"}
+
+
+def label_for(key):
+    if key in CLASSES:
+        return CLASSES[key]
+    return (_custom_rules().get(key) or {}).get("label") or key
+
+
 # ---------------------------------------------------------------- 事件判定
 def decide(frames, sensitivity=1.0, y=None, sr=SAMPLE_RATE):
     """把逐窗得分变成事件列表。sensitivity > 1 表示更灵敏（阈值更低）。
 
     按时间形态分两条路径：
-      * SUSTAINED_KEYS → 连续命中 + 最短持续时间
-      * TRANSIENT_KEYS → 逐峰检测（1 秒窗里只有 1~2 窗命中，连续命中会全漏）
+      * 持续型（SUSTAINED_KEYS + 自定义新类）→ 连续命中 + 最短持续时间
+      * 瞬态型（TRANSIENT_KEYS）→ 逐峰检测（1 秒窗里只有 1~2 窗命中，连续命中会全漏）
     """
     events = []
     if not frames:
         return events
     STATS["vad_suppressed"] = 0
-    last_fire = {k: -1e9 for k in EVENT_KEYS}
+    last_fire = {}
 
     # ---- 静音保护：太安静的环境不该报任何事件 ----
     # 只统计有声窗（静音窗 log10 下溢成 -200，会把中位数拉下去）；
@@ -287,13 +311,14 @@ def decide(frames, sensitivity=1.0, y=None, sr=SAMPLE_RATE):
     except Exception:
         pass        # VAD 是增强项，失败不能影响识别
 
-    for key in SUSTAINED_KEYS:
-        if key not in RULES:
-            continue
-        rule = RULES[key]
+    # 自定义新类不在内置 RULES 里，只要它出现在逐窗得分中就按持续型判定
+    custom_keys = [k for k in frames[0]["scores"] if k not in RULES]
+    for key in list(SUSTAINED_KEYS) + custom_keys:
+        rule = rule_for(key)
         thr = rule["threshold"] / max(sensitivity, 1e-6)
-        # 持续型用中值滤波
-        smoothed = smooth(frames, key, use_median=True)
+        # 内置持续型用中值滤波；自定义类命中较零散，不做平滑
+        smoothed = smooth(frames, key, k=(SMOOTH_WINDOWS if key in RULES else 1),
+                          use_median=True)
 
         # 先算每窗是否命中（含各类物理门限）
         hits = np.zeros(len(frames), dtype=bool)
@@ -395,17 +420,17 @@ def _emit(key, rule, frames, smoothed, run, last_fire):
         min_dur = max(0.5, min(min_dur, 0.6 * audio_cover))
     if duration + 1e-9 < min_dur:
         return []
-    if start - last_fire[key] < rule["cooldown"]:
+    if start - last_fire.get(key, -1e9) < rule["cooldown"]:
         return []          # 冷却期内，视为同一次事件的延续
     last_fire[key] = end
     peak = float(smoothed[peak_idx])
     feat = frames[peak_idx]["features"]
-    return [{
+    evt = {
         "start": round(start, 2),
         "end": round(end, 2),
         "duration": round(duration, 2),
         "type": key,
-        "label": CLASSES[key],
+        "label": label_for(key),
         "score": round(peak, 3),
         "level": rule["level"],
         "peak_time": round(frames[peak_idx]["start"], 2),
@@ -415,7 +440,10 @@ def _emit(key, rule, frames, smoothed, run, last_fire):
             "harmonicity": round(feat["harmonicity"], 3),
             "flux": round(feat["flux"], 3),
         },
-    }]
+    }
+    if rule.get("color"):
+        evt["color"] = rule["color"]
+    return [evt]
 
 
 # ---------------------------------------------------------------- 输出
@@ -426,13 +454,15 @@ def print_timeline(frames, events):
     total = frames[-1]["end"]
     width = 60
     print(f"\n  事件时间线（总长 {total:.1f}s，每格 {total / width:.2f}s）")
-    for key in EVENT_KEYS:
+    for key in frames[0]["scores"]:
+        if key == "noise":
+            continue
         smoothed = smooth(frames, key)
-        thr = RULES[key]["threshold"]
+        thr = rule_for(key)["threshold"]
         line = "".join("#" if v >= thr else "." for v in
                        [smoothed[min(int(i * len(smoothed) / width),
                                      len(smoothed) - 1)] for i in range(width)])
-        print(f"    {CLASSES[key]:<9} |{line}|")
+        print(f"    {label_for(key):<9} |{line}|")
     print(f"    {'':<9} 检测到 {len(events)} 个事件：")
     for evt in events:
         icon = LEVEL_ICON[evt["level"]]
@@ -518,7 +548,7 @@ def main():
     if total_events:
         from collections import Counter
         cnt = Counter(e["type"] for r in results for e in r["events"])
-        print("        按类型：" + "、".join(f"{CLASSES[k]} {v}" for k, v in cnt.items()))
+        print("        按类型：" + "、".join(f"{label_for(k)} {v}" for k, v in cnt.items()))
 
     out = Path(args.json) if args.json else (REPORTS_DIR / "events.json")
     out.parent.mkdir(parents=True, exist_ok=True)

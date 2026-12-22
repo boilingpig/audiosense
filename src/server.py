@@ -10,24 +10,34 @@
 """
 import argparse
 import asyncio
+import csv
 import json
+import re
 import threading
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import (FastAPI, File, Form, UploadFile, WebSocket,
+                     WebSocketDisconnect)
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
 from backbones import load_backbone
 from config import (BACKBONE, DESED_EVAL_DIR, ESC50_DIR, RAW_DIR, REPORTS_DIR,
-                    STATIC_DIR)
-from infer import resolve_map
+                    SAMPLE_RATE, STATIC_DIR, UPLOAD_DIR)
+from infer import EVENT_KEYS, resolve_map
 from pipeline import RULES
 from stream import StreamingDetector, file_blocks, mic_blocks
 
 import archive
+
+MAX_UPLOAD_MB = 30          # 上传大小上限
+MAX_UPLOAD_SEC = 60.0       # 上传音频时长上限（再长就是批量分析，不该走这个接口）
+MIN_UPLOAD_SEC = 1.0
+UPLOAD_INDEX = UPLOAD_DIR / "index.csv"
 
 
 class Hub:
@@ -198,6 +208,12 @@ async def status():
         dev = dict(_DEVICE_INFO)
     except Exception:
         dev = {}
+    all_rules = dict(RULES)
+    try:
+        import custom_classes as cc
+        all_rules.update(cc.rules())
+    except Exception:
+        pass
     return {
         "mode": snap["mode"],
         "kind": snap["kind"],
@@ -209,7 +225,7 @@ async def status():
                       "min_duration": v.get("min_duration", 0),
                       "cooldown": v.get("cooldown", 0),
                       "level": v["level"]}
-                  for k, v in RULES.items()},
+                  for k, v in all_rules.items()},
     }
 
 
@@ -233,6 +249,7 @@ async def sources():
         (RAW_DIR, "自录素材", False),
         (DESED_EVAL_DIR, "公开评测集 DESED", False),
         (ESC50_DIR, "ESC-50（含哭泣/玻璃/敲门）", True),
+        (UPLOAD_DIR, "上传录音", False),
     ]
     # 2099 个 wav 逐个 sf.info 约 1s；目录没变就直接用上次结果（前端每次刷新都会调）
     try:
@@ -270,6 +287,186 @@ async def sources():
            "dirs": [str(d) for d, _, _ in dirs if d.exists()]}
     _SOURCES_CACHE["key"], _SOURCES_CACHE["val"] = key, val
     return val
+
+
+# ---------------------------------------------------------------- 上传并识别
+def _analyze_upload(raw: bytes, filename: str, label: str) -> dict:
+    """用户上传的录音：保存 -> 离线识别 -> 返回事件（同步函数，在线程池里跑）。"""
+    import librosa
+    import numpy as np
+    import soundfile as sf
+    from pipeline import decide, sliding_inference
+
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    suffix = Path(filename or "clip.wav").suffix.lower() or ".wav"
+    if suffix not in (".wav", ".mp3", ".flac", ".m4a", ".ogg", ".aac", ".wma"):
+        suffix = ".wav"
+    tmp = UPLOAD_DIR / f".upload_tmp{suffix}"
+    tmp.write_bytes(raw)
+    try:
+        y, _ = librosa.load(str(tmp), sr=SAMPLE_RATE, mono=True)
+    finally:
+        tmp.unlink(missing_ok=True)
+    dur = len(y) / SAMPLE_RATE
+    if dur < MIN_UPLOAD_SEC:
+        raise ValueError(f"音频太短（{dur:.1f}s），至少需要 {MIN_UPLOAD_SEC:.0f} 秒")
+    if dur > MAX_UPLOAD_SEC:
+        raise ValueError(f"音频太长（{dur:.1f}s），请裁剪到 {MAX_UPLOAD_SEC:.0f} 秒以内")
+
+    safe = re.sub(r"[^\w\u4e00-\u9fff.-]+", "_", Path(filename).stem)[:40] or "clip"
+    out = UPLOAD_DIR / f"up_{time.strftime('%Y%m%d_%H%M%S')}_{safe}.wav"
+    n = 1
+    while out.exists():
+        out = out.with_name(out.stem + f"_{n}" + out.suffix)
+        n += 1
+    sf.write(out, y, SAMPLE_RATE, subtype="PCM_16")
+
+    frames = sliding_inference(y, SAMPLE_RATE, MODEL["backbone"],
+                               MODEL["label_map"],
+                               force_fallback=MODEL["force_fallback"],
+                               backbone_kind=MODEL["backbone_kind"])
+    events = decide(frames, sensitivity=1.0, y=y, sr=SAMPLE_RATE)
+    if frames:
+        keys = [k for k in frames[0]["scores"] if k != "noise"]
+        mean_scores = {k: round(float(np.mean([f["scores"][k] for f in frames])), 3)
+                       for k in keys}
+        mode = frames[0]["mode"]
+    else:
+        mean_scores, mode = {}, "n/a"
+    top = max(mean_scores, key=mean_scores.get) if mean_scores else "none"
+
+    # 登记到上传清单
+    UPLOAD_INDEX.parent.mkdir(parents=True, exist_ok=True)
+    newly = not UPLOAD_INDEX.exists()
+    with open(UPLOAD_INDEX, "a", newline="", encoding="utf-8-sig") as fh:
+        w = csv.writer(fh)
+        if newly:
+            w.writerow(["time", "file", "original", "label", "duration",
+                        "top_type", "top_score", "n_events", "event_types"])
+        w.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), out.name, filename,
+                    label or "", round(dur, 2), top,
+                    mean_scores.get(top, 0) if mean_scores else 0, len(events),
+                    ",".join(e["type"] for e in events)])
+
+    return {
+        "file": out.name, "duration": round(dur, 2), "label": label or "",
+        "mode": mode, "mean_scores": mean_scores, "events": events,
+        "audio_url": f"/api/upload_audio/{out.name}",
+    }
+
+
+@app.post("/api/upload")
+async def upload_audio(file: UploadFile = File(...), label: str = Form("")):
+    """上传一段录音 -> 保存到 data/uploads -> 识别并返回事件。"""
+    raw = await file.read()
+    if not raw:
+        return JSONResponse({"ok": False, "error": "文件为空"}, status_code=400)
+    if len(raw) > MAX_UPLOAD_MB * 1024 * 1024:
+        return JSONResponse({"ok": False,
+                             "error": f"文件超过 {MAX_UPLOAD_MB}MB 上限"},
+                            status_code=400)
+    try:
+        result = await run_in_threadpool(_analyze_upload, raw,
+                                         file.filename or "clip.wav", label)
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    print(f"[上传] {file.filename} -> {result['file']}  事件 {len(result['events'])} 个")
+    return {"ok": True, **result}
+
+
+@app.get("/api/uploads")
+async def uploads_list():
+    """最近上传记录（读 data/uploads/index.csv）。"""
+    rows = []
+    if UPLOAD_INDEX.exists():
+        with open(UPLOAD_INDEX, encoding="utf-8-sig") as fh:
+            rows = list(csv.DictReader(fh))
+    return {"uploads": rows[-50:][::-1]}
+
+
+@app.get("/api/upload_audio/{name}")
+async def upload_audio_file(name: str):
+    """回放上传的原始录音（只允许 uploads 目录内的 wav）。"""
+    p = (UPLOAD_DIR / Path(name).name)
+    if not p.exists() or p.suffix.lower() != ".wav":
+        return JSONResponse({"error": "没有这个文件"}, status_code=404)
+    return FileResponse(p, media_type="audio/wav")
+
+
+# ---------------------------------------------------------------- 自定义新类（少样本注册）
+def _register_custom(raw: bytes, filename: str, name: str, threshold: float):
+    """上传一段录音 → 提取嵌入 → 注册为新类别（同步函数，跑在线程池）。"""
+    import librosa
+    import soundfile as sf
+    import custom_classes as cc
+
+    if MODEL["backbone"] is None:
+        raise ValueError("模型未加载，无法注册新类别")
+    name = (name or "").strip()
+    if not name:
+        raise ValueError("类别名不能为空")
+    if len(name) > 24:
+        raise ValueError("类别名太长（最多 24 个字符）")
+
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    suffix = Path(filename or "clip.wav").suffix.lower() or ".wav"
+    tmp = UPLOAD_DIR / f".custom_tmp{suffix}"
+    tmp.write_bytes(raw)
+    try:
+        y, _ = librosa.load(str(tmp), sr=SAMPLE_RATE, mono=True)
+    finally:
+        tmp.unlink(missing_ok=True)
+    dur = len(y) / SAMPLE_RATE
+    if dur < 2.0:
+        raise ValueError(f"录音太短（{dur:.1f}s），注册新类至少需要 2 秒干净录音")
+    if dur > MAX_UPLOAD_SEC:
+        raise ValueError(f"录音太长（{dur:.1f}s），请裁剪到 {MAX_UPLOAD_SEC:.0f} 秒以内")
+
+    safe = re.sub(r"[^\w\u4e00-\u9fff.-]+", "_", Path(filename).stem)[:40] or "sample"
+    out = UPLOAD_DIR / f"cls_{safe}_{time.strftime('%H%M%S')}.wav"
+    sf.write(out, y, SAMPLE_RATE, subtype="PCM_16")
+
+    embs = cc.embed_windows(y, SAMPLE_RATE, MODEL["backbone"])
+    meta = cc.add_class(name, embs, threshold=(threshold if threshold > 0 else None),
+                        samples=1)
+    return {"ok": True, "class": meta, "windows": int(len(embs)),
+            "file": out.name, "duration": round(dur, 2)}
+
+
+@app.get("/api/custom")
+async def custom_list():
+    import custom_classes as cc
+    return {"classes": cc.list_classes()}
+
+
+@app.post("/api/custom/add")
+async def custom_add(file: UploadFile = File(...), name: str = Form(...),
+                     threshold: float = Form(0.0)):
+    raw = await file.read()
+    if not raw:
+        return JSONResponse({"ok": False, "error": "文件为空"}, status_code=400)
+    if len(raw) > MAX_UPLOAD_MB * 1024 * 1024:
+        return JSONResponse({"ok": False,
+                             "error": f"文件超过 {MAX_UPLOAD_MB}MB 上限"},
+                            status_code=400)
+    try:
+        res = await run_in_threadpool(_register_custom, raw,
+                                      file.filename or "clip.wav", name, threshold)
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    print(f"[自定义类] 注册「{name}」成功（{res['windows']} 个窗口）")
+    return res
+
+
+class CustomNameReq(BaseModel):
+    name: str
+
+
+@app.post("/api/custom/remove")
+async def custom_remove(req: CustomNameReq):
+    import custom_classes as cc
+    ok = cc.remove_class(req.name)
+    return {"ok": ok, "error": None if ok else "没有这个类别"}
 
 
 @app.get("/api/stats")

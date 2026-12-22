@@ -519,6 +519,46 @@
   }
   .typerow.zero { opacity: .42; }
 
+  /* ---------------------------------------------- 上传 / 自定义新类 */
+  .io-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-top: 10px;
+  }
+  .io-row input[type="text"] {
+    height: 40px;
+    min-width: 150px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 13.5px;
+  }
+  .file {
+    font-size: 12.5px;
+    color: var(--text-2);
+    max-width: 240px;
+  }
+  .btn {
+    height: 40px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--r-md);
+    background: var(--cry);
+    color: #fff;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn.ghost { background: var(--surface-2); color: var(--text-2); }
+  .btn:hover { filter: brightness(.97); }
+  .msg { font-size: 12.5px; color: var(--text-3); }
+
   /* ---------------------------------------------- 页脚 */
   .foot {
     margin-top: 26px;
@@ -651,6 +691,28 @@
       </div>
     </section>
 
+    <section class="card" style="grid-column: 1 / -1;" id="toolsCard">
+      <div class="card-head">
+        <h2>上传录音与自定义新类</h2>
+        <span class="meta">少样本注册</span>
+      </div>
+      <div class="io-row">
+        <label class="vh" for="upFile">选择录音</label>
+        <input class="file" type="file" id="upFile" accept="audio/*" />
+        <input type="text" id="upLabel" placeholder="备注（可选）" />
+        <button type="button" class="btn" id="upBtn">上传并识别</button>
+        <span class="msg" id="upMsg"></span>
+      </div>
+      <div class="io-row">
+        <label class="vh" for="customFile">选择新类录音</label>
+        <input type="text" id="customName" placeholder="新类别名，如：敲锣" />
+        <input class="file" type="file" id="customFile" accept="audio/*" />
+        <button type="button" class="btn ghost" id="customBtn">上传并注册</button>
+        <span class="msg" id="customMsg"></span>
+      </div>
+      <div class="counts" id="customList" style="margin-top:12px"></div>
+    </section>
+
     <section class="card" style="grid-column: 1 / -1;" id="statsCard" hidden>
       <div class="card-head">
         <h2>历史统计</h2>
@@ -697,7 +759,7 @@ const TYPES = {
   knock:   { name: "敲门",     color: "#3f9d8a", tint: "rgba(63,157,138,.12)",  icon: "敲", thr: 0.28 },
   water:   { name: "水声漏水", color: "#3b93c4", tint: "rgba(59,147,196,.12)",  icon: "水", thr: 0.32 },
 };
-const KEYS = Object.keys(TYPES);
+let KEYS = Object.keys(TYPES);
 const LEVEL_CN = { info: "提示", warning: "警告", critical: "紧急" };
 const LEVEL_COLOR = {
   info:     ["rgba(61,126,232,.14)",  "#2f63b8"],
@@ -749,28 +811,27 @@ function renderModelLine() {
    得分表
    ================================================================ */
 const meters = {};
-(() => {
-  const host = $("meters");
-  for (const key of KEYS) {
-    const cfg = TYPES[key];
-    const el = document.createElement("div");
-    el.className = "meter";
-    el.innerHTML =
-      '<div class="meter-top">' +
-        '<span class="meter-name">' +
-          '<i class="dot" style="background:' + cfg.color + '"></i>' + cfg.name +
-        "</span>" +
-        '<span class="meter-val">0.00</span>' +
-      "</div>" +
-      '<div class="track"><span class="fillbar" style="background:' + cfg.color + '"></span></div>';
-    host.appendChild(el);
-    meters[key] = {
-      root: el,
-      bar: el.querySelector(".fillbar"),
-      val: el.querySelector(".meter-val"),
-    };
-  }
-})();
+function addMeter(key) {
+  if (meters[key]) return;
+  const cfg = TYPES[key];
+  const el = document.createElement("div");
+  el.className = "meter";
+  el.innerHTML =
+    '<div class="meter-top">' +
+      '<span class="meter-name">' +
+        '<i class="dot" style="background:' + cfg.color + '"></i>' + cfg.name +
+      "</span>" +
+      '<span class="meter-val">0.00</span>' +
+    "</div>" +
+    '<div class="track"><span class="fillbar" style="background:' + cfg.color + '"></span></div>';
+  $("meters").appendChild(el);
+  meters[key] = {
+    root: el,
+    bar: el.querySelector(".fillbar"),
+    val: el.querySelector(".meter-val"),
+  };
+}
+for (const key of KEYS) addMeter(key);
 
 function applyThresholds() {
   for (const key of KEYS) {
@@ -781,12 +842,14 @@ function applyThresholds() {
 
 function updateMeters(scores) {
   let best = 0, bestKey = null, second = 0, secondKey = null;
-  for (const key of KEYS) {
+  for (const key of Object.keys(meters)) {
+    const cfg = TYPES[key];
+    if (!cfg) continue;
     const v = Math.max(0, Math.min(1, Number(scores?.[key] ?? 0)));
     const m = meters[key];
     m.bar.style.width = (v * 100).toFixed(1) + "%";
     m.val.textContent = v.toFixed(2);
-    m.root.classList.toggle("hot", v >= TYPES[key].thr);
+    m.root.classList.toggle("hot", v >= cfg.thr);
     if (v > best) {
       second = best; secondKey = bestKey;
       best = v; bestKey = key;
@@ -961,7 +1024,7 @@ function refreshCounts() {
 function makeItem(evt, isNew) {
   const cfg = TYPES[evt.type] || {
     name: evt.label || "未知事件",
-    color: "#949ca6",
+    color: evt.color || "#949ca6",
     tint: "rgba(148,156,166,.12)",
     icon: "?",
   };
@@ -1162,6 +1225,104 @@ $("loop").addEventListener("change", () => {
   if (state.kind === "replay") switchMode("replay");
 });
 
+/* ================================================================
+   上传录音 / 自定义新类（少样本注册）
+   ================================================================ */
+function hexToRgba(hex, a) {
+  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || "");
+  if (!m) return "rgba(148,156,166," + a + ")";
+  return "rgba(" + parseInt(m[1], 16) + "," + parseInt(m[2], 16) + "," +
+         parseInt(m[3], 16) + "," + a + ")";
+}
+
+async function loadCustom() {
+  try {
+    const j = await (await fetch("/api/custom")).json();
+    const box = $("customList");
+    box.innerHTML = "";
+    for (const c of j.classes || []) {
+      if (!TYPES[c.key]) {
+        TYPES[c.key] = {
+          name: c.name,
+          color: c.color || "#64748b",
+          tint: hexToRgba(c.color, 0.12),
+          icon: (c.name || "新").slice(0, 1),
+          thr: Number(c.threshold) || 0.7,
+        };
+        KEYS.push(c.key);
+        addMeter(c.key);
+      } else {
+        TYPES[c.key].thr = Number(c.threshold) || TYPES[c.key].thr;
+      }
+      const chip = document.createElement("span");
+      chip.className = "count";
+      chip.innerHTML =
+        '<i class="dot" style="background:' + TYPES[c.key].color + '"></i>' +
+        c.name + " <b>阈值 " + Number(c.threshold).toFixed(2) + "</b>" +
+        ' <button type="button" class="play" aria-label="删除自定义类别" ' +
+        'style="width:22px;height:22px;box-shadow:none;background:transparent">×</button>';
+      chip.querySelector("button").addEventListener("click", async () => {
+        await fetch("/api/custom/remove", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: c.name }),
+        });
+        location.reload();
+      });
+      box.appendChild(chip);
+    }
+    if (!(j.classes || []).length) {
+      box.innerHTML = '<span class="msg">还没有自定义类别：上传一段 ≥2 秒的干净录音并起个名字即可注册。</span>';
+    }
+  } catch (err) { /* 忽略 */ }
+}
+
+async function uploadClip() {
+  const f = $("upFile").files[0];
+  if (!f) { $("upMsg").textContent = "请先选择音频文件"; return; }
+  $("upMsg").textContent = "识别中…";
+  const fd = new FormData();
+  fd.append("file", f);
+  fd.append("label", $("upLabel").value.trim());
+  try {
+    const j = await (await fetch("/api/upload", { method: "POST", body: fd })).json();
+    if (!j.ok) { $("upMsg").textContent = "失败：" + (j.error || "未知错误"); return; }
+    $("upMsg").textContent =
+      "已识别：" + j.duration + " s，事件 " + (j.events || []).length +
+      " 个（保存为 " + j.file + "）";
+    $("upFile").value = "";
+    loadSources();
+  } catch (err) {
+    $("upMsg").textContent = "失败：" + err.message;
+  }
+}
+
+async function registerCustom() {
+  const name = $("customName").value.trim();
+  const f = $("customFile").files[0];
+  if (!name) { $("customMsg").textContent = "请填写类别名"; return; }
+  if (!f) { $("customMsg").textContent = "请选择一段录音"; return; }
+  $("customMsg").textContent = "注册中…";
+  const fd = new FormData();
+  fd.append("file", f);
+  fd.append("name", name);
+  try {
+    const j = await (await fetch("/api/custom/add", { method: "POST", body: fd })).json();
+    if (!j.ok) { $("customMsg").textContent = "失败：" + (j.error || "未知错误"); return; }
+    $("customMsg").textContent =
+      "已注册「" + j["class"].name + "」：" + j.windows + " 个窗口，阈值 " +
+      j["class"].threshold;
+    $("customName").value = "";
+    $("customFile").value = "";
+    await loadCustom();
+  } catch (err) {
+    $("customMsg").textContent = "失败：" + err.message;
+  }
+}
+
+$("upBtn").addEventListener("click", uploadClip);
+$("customBtn").addEventListener("click", registerCustom);
+
 async function loadStatus() {
   try {
     const data = await (await fetch("/api/status")).json();
@@ -1293,6 +1454,7 @@ window.addEventListener("resize", resize);
 if (window.ResizeObserver) new ResizeObserver(resize).observe(cv);
 
 resize();
+loadCustom();
 loadStatus();
 loadSources();
 loadStats();
