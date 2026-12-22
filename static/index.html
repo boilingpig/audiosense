@@ -23,7 +23,6 @@
     --cry:     #3d7ee8;
     --quarrel: #e0912d;
     --impact:  #e2544a;
-    --machine: #8b6ad4;
     --ok:      #35a76b;
 
     --r-lg: 22px;
@@ -1109,7 +1108,7 @@ async function loadSources() {
 
     const groups = new Map();
     for (const s of data.sources || []) {
-      const label = s.set === "eval_desed" ? "公开评测集" : "自录素材";
+      const label = s.set || "素材";
       if (!groups.has(label)) groups.set(label, []);
       groups.get(label).push(s);
     }

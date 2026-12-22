@@ -22,9 +22,10 @@ def main():
 
     import librosa
 
-    from infer import load_tagger, resolve_map
+    from backbones import load_backbone
+    from infer import resolve_map
 
-    bb, _ = load_tagger("ced")
+    bb, _ = load_backbone("ced")
     lm, _ = resolve_map(bb.labels(), verbose=False)
     names = set(pickle.load(open(ROOT / "models" / "probe_ced.pkl", "rb"))
                 ["holdout_files"])

@@ -22,8 +22,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "_tools"))
 
-from config import CED_BACKBONE_DIR, MODELS_DIR, PANNS_CHECKPOINT  # noqa: E402
-from fetch import fetch, verify, sniff  # noqa: E402
+from config import (CED_BACKBONE_DIR, CED_MIRROR_URL,  # noqa: E402
+                    MODEL_MIRROR_URL, PANNS_CHECKPOINT)
+from fetch import fetch, verify  # noqa: E402
 
 CED_FILES = [
     "config.json",
@@ -33,9 +34,8 @@ CED_FILES = [
     "feature_extraction_ced.py",
     "model.safetensors",
 ]
-CED_BASE = "https://huggingface.co/mispeech/ced-base/resolve/main/"
-PANNS_URL = ("https://huggingface.co/thelou1s/panns-inference/resolve/main/"
-             "Cnn14_mAP%3D0.431.pth")
+CED_BASE = CED_MIRROR_URL
+PANNS_URL = MODEL_MIRROR_URL
 
 
 def check_all(include_panns: bool) -> bool:

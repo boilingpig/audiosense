@@ -114,10 +114,11 @@ def main():
     fine_cache = (ROOT / "data" / "_cache" /
                   f"fine_{args.backbone}_{FINE_WIN}_{FINE_HOP}.npz")
     if not fine_cache.exists():
+        from backbones import load_backbone
         from fine_grained import infer_fine
-        from infer import load_classifier, load_tagger
+        from infer import load_classifier
 
-        bb, err = load_tagger(args.backbone)
+        bb, err = load_backbone(args.backbone)
         if bb is None:
             print(f"[错误] {err}")
             return 1

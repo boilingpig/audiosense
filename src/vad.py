@@ -46,10 +46,9 @@
 只有"模棱两可"的那部分才需要 VAD 来仲裁。
 
 用法：
-    from vad import speech_mask, should_suppress
-    mask = speech_mask(y)              # 逐窗的"是否语音"标记
-    if should_suppress(scores, is_speech, feat):
-        scores["cry"] *= 0.3
+    from vad import speech_segments, apply_vad_filter
+    segs = speech_segments(y)                # 语音段 [(start, end), ...]
+    n = apply_vad_filter(frames, segs)       # 原地压低 frames[i]["scores"]
 """
 from __future__ import annotations
 
@@ -71,21 +70,9 @@ SUPPRESS_FACTOR = 0.25
 # 语气起伏会被判成争吵。
 # 所以四类都要能被 VAD 压制。
 # 压制哪些类：实测只在 cry 和 machine 上有效。
-#
-# ⚠️ 这里踩过一个重要教训：
-# 第一版把 quarrel 和 knock 也放进压制列表，结果
-# **争吵召回从 12/12 掉到 4/12**。
-# 原因很清楚：本项目的 quarrel 训练数据是 RAVDESS 的 angry 语音——
-# 它本身就是"人在说话"，VAD 当然判为语音，于是被正确识别的争吵全被压掉。
-#
-# 这也说明一件事：**用 VAD 压制"争吵"在逻辑上是矛盾的**。
-# 争吵本来就是说话（只是情绪激烈），不能因为"是说话"就否定它。
-# 真正能靠 VAD 解决的是：
-#     cry     —— 正常说话不该被判成哭泣（两者都是人声，但哭不是"说话"）
-#     machine —— 说话的谐波结构容易被误判成机器运转声
-# 这两类才是"明明是说话、却被判成别的事件"的典型误报。
-#
-# 争吵的误报靠**阈值**管控（已调到 0.92，高于杂音 p99）。
+# quarrel 训练数据是 RAVDESS 的 angry 语音——本身就是"人在说话"，
+# VAD 当然判为语音，压制它会连正确识别的争吵一起压掉；
+# quarrel 的误报靠阈值管控（0.92，高于杂音 p99）。
 SUPPRESS_KEYS = ("cry", "machine")
 
 # 只压制这个区间内的得分。
@@ -213,15 +200,12 @@ def is_flat_speech(feat) -> bool:
 
 
 def should_suppress(scores: dict, speech_frac: float, feat) -> tuple[bool, str]:
-    """判断是否应该压制哭泣/争吵。
+    """判断是否应该压制 SUPPRESS_KEYS 中的事件得分。
 
-    返回 (是否压制, 原因)。三个条件同时成立才压制（保守策略）：
+    返回 (是否压制, 原因)。以下条件同时成立才压制：
       1. 该窗大部分被 VAD 判为语音（speech_frac >= 0.5）
       2. 声学特征像"平稳说话"（is_flat_speech）
-      3. 哭泣或争吵的得分落在中等区间（0.5~0.85），不是高置信
-
-    第 3 条是关键：真正哭泣时模型给 0.95+，直接保留；
-    只有模棱两可的 0.5~0.85 才需要 VAD 仲裁。
+      3. 对应事件得分落在 MIDS 区间内
     """
     if speech_frac < 0.5:
         return False, ""

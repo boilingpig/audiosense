@@ -435,9 +435,10 @@ def main():
         z = np.load(cache, allow_pickle=True)
         inf = z["inf"].item()
     else:
-        from infer import load_tagger, resolve_map
+        from backbones import load_backbone
+        from infer import resolve_map
 
-        bb, err = load_tagger(args.backbone)
+        bb, err = load_backbone(args.backbone)
         if bb is None:
             print(f"[错误] 骨干不可用：{err}")
             return 1

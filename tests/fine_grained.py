@@ -165,9 +165,10 @@ def main():
         durations = {k: v for k, v in durations.items() if k in keep}
     print(f"[数据] {len(files)} clip，{len(gt_rows)} 条真值事件，类 {classes}")
 
-    from infer import load_classifier, load_tagger
+    from backbones import load_backbone
+    from infer import load_classifier
 
-    bb, err = load_tagger(args.backbone)
+    bb, err = load_backbone(args.backbone)
     if bb is None:
         print(f"[错误] {err}")
         return 1

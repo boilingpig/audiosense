@@ -20,9 +20,10 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
+from backbones import load_backbone
 from config import (BACKBONE, DESED_EVAL_DIR, ESC50_DIR, RAW_DIR, REPORTS_DIR,
                     STATIC_DIR)
-from infer import load_tagger, resolve_map
+from infer import resolve_map
 from pipeline import RULES
 from stream import StreamingDetector, file_blocks, mic_blocks
 
@@ -381,7 +382,7 @@ def main():
     MODEL["device"] = args.device          # v1 解析了 --device 却从未使用（死参数）
     if not args.fallback_only:
         print("[启动] 加载预训练模型……")
-        loaded, err = load_tagger(args.backbone)
+        loaded, err = load_backbone(args.backbone)
         if loaded is None:
             print(f"[警告] 模型不可用（{err}），改用信号处理降级路径")
             MODEL["force_fallback"] = True

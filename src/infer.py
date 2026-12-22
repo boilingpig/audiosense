@@ -10,7 +10,7 @@
 
 三条识别通路（优先级从高到低）
 ------------------------------
-1. **迁移学习探针**：骨干嵌入 -> 逻辑回归（5 类含 none）。有模型文件就跑它。
+1. **迁移学习探针**：骨干嵌入 -> 逻辑回归（事件类别 + none）。有模型文件就跑它。
 2. **双路融合**：AudioSet 527 类映射 + 信号处理规则加权取大。
 3. **纯信号处理**：没权重/没网时的降级路径，保证离线演示不崩。
 
@@ -36,11 +36,11 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from backbones import load_backbone  # noqa: E402
 from config import (AUDIOSET_EVENT_MAP, BACKBONE, CLASSES, MODELS_DIR,  # noqa: E402
                     N_FFT, SAMPLE_RATE)
 
-EVENT_KEYS = ["cry", "quarrel", "impact", "machine",
-              "glass", "alarm", "knock", "water"]
+EVENT_KEYS = [k for k in CLASSES if k != "noise"]
 
 
 # ---------------------------------------------------------------- 标签映射
@@ -171,7 +171,7 @@ def extract_features(y, sr=SAMPLE_RATE):
 
 
 def score_fallback(feat):
-    """信号处理降级路径：用规则把特征映射成四类事件得分（0~1）。
+    """信号处理降级路径：用规则把特征映射成 8 类事件得分（0~1）。
 
     公式里的分界点不是拍脑袋定的，是拿 data/_selftest 五类合成音频校准出来的
     （见 tools 里的自测流程）：撞击靠瞬态比、机器靠谐波性+低频占比、
@@ -263,8 +263,8 @@ def score_fallback(feat):
 
 
 # ---------------------------------------------------------------- 模型路径
-def score_model(y, sr, backbone, label_map):
-    """主路径：骨干推理 -> 527 类概率 -> 归并成四类事件得分。
+def score_model(y, backbone, label_map):
+    """主路径：骨干推理 -> 527 类概率 -> 归并成事件得分。
 
     同时返回嵌入（训练好的探针要用它），一次前向两用，不额外耗时。
     """
@@ -294,7 +294,7 @@ def score_model(y, sr, backbone, label_map):
 
 
 # ---------------------------------------------------------------- 迁移学习分类器
-CLF = {"models": {}, "loaded": False}
+CLF = {"models": {}}
 USE_CLASSIFIER = True       # --no-clf 可强制回到规则版
 DEFAULT_PROBE = "probe_{bb}.pkl"
 
@@ -306,7 +306,7 @@ def probe_path(backbone_kind: str | None = None) -> Path:
 
 
 def load_classifier(backbone_kind: str | None = None):
-    """加载在该骨干嵌入上训练好的 5 类探针（cry/quarrel/impact/machine/none）。
+    """加载在该骨干嵌入上训练好的事件探针（含 none 类）。
 
     v1 的坑：加载失败时只 print 一行警告就静默降级到规则版，
     使用者以为自己用的是训练版。v2 用 `backend` 字段显式暴露当前实际通路。
@@ -316,11 +316,6 @@ def load_classifier(backbone_kind: str | None = None):
         return CLF["models"][kind]
 
     path = probe_path(kind)
-    # 兼容 v1 的旧文件名，避免已有产物直接失效
-    if not path.exists() and (MODELS_DIR / "event_clf.pkl").exists() \
-            and kind == "panns":
-        path = MODELS_DIR / "event_clf.pkl"
-
     model = None
     if path.exists():
         try:
@@ -375,7 +370,7 @@ def _normalize_clipping(y):
 
 def classify(y, sr=SAMPLE_RATE, backbone=None, label_map=None,
              force_fallback=False, use_clf=None, backbone_kind=None):
-    """识别一个音频片段，返回 (四类得分, 附加信息)。
+    """识别一个音频片段，返回 (各类得分, 附加信息)。
 
     `info["backend"]` 明确告诉调用方这次实际走的是哪条路：
         "clf"      —— 骨干嵌入 + 训练好的探针（最好）
@@ -400,7 +395,7 @@ def classify(y, sr=SAMPLE_RATE, backbone=None, label_map=None,
         return scores, info
 
     try:
-        m_scores, top5, evidence, emb = score_model(y, sr, backbone, label_map)
+        m_scores, top5, evidence, emb = score_model(y, backbone, label_map)
         fused, source = {}, {}
         for key in EVENT_KEYS:
             w = FUSION_WEIGHT[key]
@@ -480,14 +475,6 @@ def classify(y, sr=SAMPLE_RATE, backbone=None, label_map=None,
     return scores, info
 
 
-def load_tagger(backbone_kind=None):
-    """兼容 v1 的接口：返回 (backbone, 错误原因)。"""
-    from backbones import load_backbone
-
-    bb, err = load_backbone(backbone_kind)
-    return (bb, None) if bb is not None else (None, err)
-
-
 def main():
     p = argparse.ArgumentParser(description="阶段2：环境声音事件识别")
     p.add_argument("files", nargs="*", help="wav 文件")
@@ -503,7 +490,7 @@ def main():
     bb = label_map = None
     mode_note = "信号处理降级（--fallback-only）"
     if not args.fallback_only:
-        loaded, err = load_tagger(args.backbone)
+        loaded, err = load_backbone(args.backbone)
         if loaded is None:
             mode_note = f"信号处理降级（原因：{err}）"
         else:

@@ -99,9 +99,10 @@ def main():
     ap.add_argument("--frames", action="store_true", help="打印每一窗")
     args = ap.parse_args()
 
-    from infer import load_tagger, resolve_map
+    from backbones import load_backbone
+    from infer import resolve_map
 
-    bb, err = load_tagger("ced")
+    bb, err = load_backbone("ced")
     if bb is None:
         print(f"[错误] {err}")
         return 1

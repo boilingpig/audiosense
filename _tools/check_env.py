@@ -1,7 +1,7 @@
 """
 环境自检：装完依赖先跑这个，缺什么它会告诉你。
 
-    python src/check_env.py
+    python _tools/check_env.py
 """
 import importlib
 import sys

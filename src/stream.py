@@ -16,8 +16,9 @@ from pathlib import Path
 
 import numpy as np
 
+from backbones import load_backbone
 from config import BACKBONE, HOP_SEC, REPORTS_DIR, SAMPLE_RATE, WIN_SEC
-from infer import EVENT_KEYS, classify, load_tagger, resolve_map
+from infer import EVENT_KEYS, classify, resolve_map
 from pipeline import RULES, decide
 
 # 麦克风设备探测结果的全局记录（供 /api/status 展示，方便用户自查）
@@ -149,7 +150,7 @@ class StreamingDetector:
         """喂入一块音频，返回 (新事件列表, 状态快照)。
 
         状态快照每块都返回（电平 50ms 刷新一次，流畅）；
-        四类得分只在每 0.5 秒推理一个新窗口时更新，其余时刻沿用上一次的值。
+        各类得分只在每 0.5 秒推理一个新窗口时更新，其余时刻沿用上一次的值。
         """
         block = np.asarray(block, dtype=np.float32).reshape(-1)
         if block.size == 0:
@@ -287,7 +288,7 @@ def _input_candidates():
     return out
 
 
-def mic_blocks(device=None, blocksize_ms=50):
+def mic_blocks(device=None):
     """麦克风实时流：yield float32 单声道块。
 
     device=None 时逐个设备开流、测**真实流出电平**（含重采样），取最高的那个。
@@ -411,7 +412,7 @@ def main():
 
     backbone = label_map = None
     if not args.fallback_only:
-        loaded, err = load_tagger(args.backbone)
+        loaded, err = load_backbone(args.backbone)
         if loaded is None:
             print(f"[警告] 模型不可用（{err}），使用信号处理降级路径")
         else:

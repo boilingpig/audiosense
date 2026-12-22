@@ -215,7 +215,7 @@ def level2_threshold(bb, probe, items, max_per_class=40):
 # ---------------------------------------------------------------- L3
 def level3_event(bb, label_map, items, max_per_class=25):
     """事件级：跑完整 pipeline，看报出的第一个事件的类型对不对。"""
-    from infer import classify, load_tagger
+    from infer import classify
     from pipeline import decide, sliding_inference
 
     print("\n" + "=" * 76)
@@ -337,14 +337,14 @@ def main():
     ap.add_argument("--detail", action="store_true", help="输出混淆细节")
     args = ap.parse_args()
 
-    from backbones import get_backbone
-    from infer import load_classifier, load_tagger, resolve_map
+    from backbones import get_backbone, load_backbone
+    from infer import load_classifier, resolve_map
 
     print("=" * 76)
     print(f"准确率审计 · 骨干 {args.backbone}")
     print("=" * 76)
 
-    bb, err = load_tagger(args.backbone)
+    bb, err = load_backbone(args.backbone)
     if bb is None:
         print(f"[错误] 骨干不可用：{err}")
         return 1

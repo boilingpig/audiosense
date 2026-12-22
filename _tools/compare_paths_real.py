@@ -52,10 +52,10 @@ def main():
     ap.add_argument("target", nargs="?", default=str(ROOT / "data" / "realtest"))
     args = ap.parse_args()
 
-    from backbones import get_backbone
-    from infer import load_tagger, resolve_map
+    from backbones import get_backbone, load_backbone
+    from infer import resolve_map
 
-    bb, err = load_tagger("ced")
+    bb, err = load_backbone("ced")
     if bb is None:
         print(f"[错误] {err}")
         return 1

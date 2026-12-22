@@ -83,13 +83,10 @@ BACKBONE = "ced"
 
 # CED-Base（小米，ICASSP 2024）：AudioSet mAP 0.500 / 86M 参数 / 768 维嵌入
 CED_BACKBONE_DIR = MODELS_DIR / "ced-base"
-CED_REPO = "mispeech/ced-base"
-CED_MIRROR_URL = ("https://huggingface.co/mispeech/ced-base/resolve/main/")
+CED_MIRROR_URL = "https://huggingface.co/mispeech/ced-base/resolve/main/"
 
 # PANNs CNN14（原方案，保留对照）：AudioSet mAP 0.431 / 80.8M 参数 / 2048 维嵌入
-MODEL_CHECKPOINT = MODELS_DIR / "Cnn14_mAP=0.431.pth"
-PANNS_CHECKPOINT = MODEL_CHECKPOINT
-PANNS_REPO = "thelou1s/panns-inference"
+PANNS_CHECKPOINT = MODELS_DIR / "Cnn14_mAP=0.431.pth"
 MODEL_MIRROR_URL = ("https://huggingface.co/thelou1s/panns-inference/resolve/main/"
                     "Cnn14_mAP%3D0.431.pth")
 
@@ -157,17 +154,4 @@ AUDIOSET_EVENT_MAP = {
     # 水声异常
     "water": ["Running water", "Water", "Drip",
               _alias("Splashing, sploshing", "Splash")],
-}
-
-# 类别的展示元信息：中文名、严重级别、图标。
-# 严重级别决定告警颜色与排序（critical > warning > info）。
-EVENT_META = {
-    "cry":     {"cn": "哭泣",     "level": "info",     "icon": "哭"},
-    "quarrel": {"cn": "争吵",     "level": "warning",  "icon": "吵"},
-    "impact":  {"cn": "撞击/掉落", "level": "critical", "icon": "撞"},
-    "machine": {"cn": "机器异响",  "level": "warning",  "icon": "机"},
-    "glass":   {"cn": "玻璃破碎",  "level": "critical", "icon": "碎"},
-    "alarm":   {"cn": "警报声",    "level": "critical", "icon": "警"},
-    "knock":   {"cn": "敲门",      "level": "info",     "icon": "敲"},
-    "water":   {"cn": "水声/漏水", "level": "info",     "icon": "水"},
 }

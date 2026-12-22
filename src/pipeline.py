@@ -21,9 +21,10 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from backbones import load_backbone  # noqa: E402
 from config import (BACKBONE, CLASSES, HOP_SEC, REPORTS_DIR,  # noqa: E402
                     SAMPLE_RATE, WIN_SEC)
-from infer import EVENT_KEYS, classify, load_tagger, resolve_map  # noqa: E402
+from infer import EVENT_KEYS, classify, resolve_map  # noqa: E402
 
 # 判定规则表：阈值、最短持续时间、冷却时间、告警等级。
 # 由 _tools/tune_pipeline.py 在 holdout 录音上坐标下降搜出（F1 0.664→0.802，
@@ -254,6 +255,7 @@ def decide(frames, sensitivity=1.0, y=None, sr=SAMPLE_RATE):
     events = []
     if not frames:
         return events
+    STATS["vad_suppressed"] = 0
     last_fire = {k: -1e9 for k in EVENT_KEYS}
 
     # ---- 静音保护：太安静的环境不该报任何事件 ----
@@ -417,7 +419,7 @@ def _emit(key, rule, frames, smoothed, run, last_fire):
 
 
 # ---------------------------------------------------------------- 输出
-def print_timeline(path, frames, events):
+def print_timeline(frames, events):
     if not frames:
         print("  （音频太短，没有可分析的窗口）")
         return
@@ -452,7 +454,7 @@ def process_file(path, backbone, label_map, sensitivity=1.0,
     mode = frames[0]["mode"] if frames else "n/a"
 
     print(f"=== {path.name} ===  时长 {len(y) / sr:.2f}s  窗口 {len(frames)} 个  模式 {mode}")
-    print_timeline(path, frames, events)
+    print_timeline(frames, events)
 
     if save_clips and events:
         clip_dir = REPORTS_DIR / "clips"
@@ -482,7 +484,7 @@ def main():
     backbone = label_map = None
     mode_note = "信号处理降级（--fallback-only）"
     if not args.fallback_only:
-        loaded, err = load_tagger(args.backbone)
+        loaded, err = load_backbone(args.backbone)
         if loaded is None:
             mode_note = f"信号处理降级（原因：{err}）"
         else:

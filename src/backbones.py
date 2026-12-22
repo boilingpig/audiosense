@@ -45,9 +45,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import (BACKBONE, CED_BACKBONE_DIR, MODEL_SR, PANNS_CHECKPOINT,
-                    SAMPLE_RATE)
-
-AUDIOSET_CLASSES = 527
+                    ROOT, SAMPLE_RATE)
 
 
 def _l2norm(x: np.ndarray) -> np.ndarray:
@@ -119,7 +117,7 @@ class CedBackbone:
     def __init__(self, model_dir: Path | None = None):
         import torch
         from safetensors.torch import load_file
-        from transformers import AutoFeatureExtractor, AutoModel
+        from transformers import AutoFeatureExtractor
 
         d = Path(model_dir or CED_BACKBONE_DIR)
         weights = d / "model.safetensors"
@@ -219,16 +217,15 @@ class CedBackbone:
         它拿到的 CSV 只被用来填 `label_names`，而我们不用这个字段
         （标签从 config.json 的 id2label 取），所以返回一个临时空表是安全的。
         """
-        import tempfile
-        from pathlib import Path
-
         import transformers.utils.hub as hub
 
         if getattr(hub, "_ced_patched", False):
             return
         orig = hub.cached_file
 
-        tmp = Path(tempfile.gettempdir()) / "_ced_empty_labels.csv"
+        # 放在项目缓存目录里，避免 tempfile.gettempdir() 落到工作目录时污染仓库根目录
+        tmp = ROOT / ".hfcache" / "_ced_empty_labels.csv"
+        tmp.parent.mkdir(parents=True, exist_ok=True)
         if not tmp.exists():
             tmp.write_text("index,mid,display_name\n", encoding="utf-8")
 
@@ -358,7 +355,7 @@ def get_backbone(kind: str | None = None, **kwargs):
 
 
 def load_backbone(kind: str | None = None):
-    """兼容旧接口的包装：返回 (backbone, 错误原因)。失败不抛异常。"""
+    """返回 (backbone, 错误原因)；失败不抛异常，由调用方决定是否降级。"""
     try:
         return get_backbone(kind), None
     except Exception as exc:

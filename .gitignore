@@ -16,12 +16,11 @@ models/*.pt
 models/*.onnx
 models/*.safetensors
 models/ced-base/
-models/beat/
 
 # 但**探针**要传：它们是训练产物，只有几十 KB，且不传的话
 # 别人克隆下来会静默降级到规则版（v1 的坑）
 !models/probe_*.pkl
-!models/event_clf.pkl
+!models/frame_probe_*.pkl
 !models/.gitkeep
 
 # ===== 音频素材（二进制且体积大，用脚本重新下载）=====
@@ -40,13 +39,19 @@ data/_scream/
 data/esc50/
 # 合并出的 8 类训练集（_tools/build_dataset.py 生成）
 data/train_8cls/
+# 真实场景录音与环境底噪
+data/ambient/
+data/realtest/
+data/_ambient/
+# 帧级探针的中间分片
+data/_frame_shards/
 # 切片与嵌入缓存
 data/processed/
 data/_selftest/
-data/_fsd/
 data/_cache/
 data/_emb_cache/
 data/embeddings*.npz
+data/frame_emb_*.npz
 data/events_archive*.jsonl
 *.tmp
 

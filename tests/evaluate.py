@@ -29,8 +29,9 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]      # = audio-sense/
 sys.path.insert(0, str(ROOT / "src"))
 
+from backbones import load_backbone  # noqa: E402
 from config import CLASSES, HOP_SEC, RAW_DIR, REPORTS_DIR, SAMPLE_RATE, WIN_SEC  # noqa: E402
-from infer import EVENT_KEYS, classify, load_tagger, resolve_map  # noqa: E402
+from infer import EVENT_KEYS, classify, resolve_map  # noqa: E402
 from pipeline import RULES, decide, sliding_inference  # noqa: E402
 
 SILENT_DBFS = -55.0
@@ -124,7 +125,7 @@ def main():
     backbone = label_map = None
     mode = "信号处理降级"
     if not args.fallback_only:
-        loaded, err = load_tagger(args.backbone)
+        loaded, err = load_backbone(args.backbone)
         if loaded is None:
             print(f"[警告] 模型不可用（{err}），改用降级路径")
         else:
