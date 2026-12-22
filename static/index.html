@@ -716,6 +716,12 @@
         <span class="msg" id="customMsg"></span>
       </div>
       <div class="io-row">
+        <label class="vh" for="delClassSel">选择要删除的自定义类别</label>
+        <select id="delClassSel"><option value="">选择要删除的自定义类别</option></select>
+        <button type="button" class="btn ghost" id="delClassBtn">删除类别</button>
+        <span class="msg" id="delClassMsg"></span>
+      </div>
+      <div class="io-row">
         <label class="vh" for="calName">环境名称</label>
         <input type="text" id="calName" placeholder="环境名称，如：宿舍" value="宿舍" />
         <label class="vh" for="calSeconds">采样秒数</label>
@@ -1326,21 +1332,59 @@ async function loadCustom() {
         c.name + " <b>阈值 " + Number(c.threshold).toFixed(2) + "</b>" +
         ' <button type="button" class="play" aria-label="删除自定义类别" ' +
         'style="width:22px;height:22px;box-shadow:none;background:transparent">×</button>';
-      chip.querySelector("button").addEventListener("click", async () => {
-        await fetch("/api/custom/remove", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: c.name }),
-        });
-        location.reload();
-      });
+      chip.querySelector("button").addEventListener("click", () => removeCustomClass(c.name));
       box.appendChild(chip);
     }
+    // 删除下拉框：列出当前所有自定义类别
+    const sel = $("delClassSel");
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">选择要删除的自定义类别</option>';
+    for (const c of j.classes || []) {
+      const o = document.createElement("option");
+      o.value = c.name;
+      o.textContent = c.name + "（阈值 " + Number(c.threshold).toFixed(2) + "）";
+      sel.appendChild(o);
+    }
+    if (prev && Array.from(sel.options).some((o) => o.value === prev)) sel.value = prev;
     if (!(j.classes || []).length) {
       box.innerHTML = '<span class="msg">还没有自定义类别：上传一段 ≥2 秒的干净录音并起个名字即可注册。</span>';
     }
   } catch (err) { /* 忽略 */ }
 }
+
+async function removeCustomClass(name) {
+  if (!name) { $("delClassMsg").textContent = "请先选择要删除的类别"; return false; }
+  if (!confirm("确定删除自定义类别「" + name + "」吗？")) return false;
+  try {
+    const res = await fetch("/api/custom/remove", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    const j = await res.json();
+    if (!j.ok) {
+      $("delClassMsg").textContent = "删除失败：" + (j.error || "未知错误");
+      return false;
+    }
+    const key = "custom:" + name;
+    if (TYPES[key]) { delete TYPES[key]; KEYS = KEYS.filter((k) => k !== key); }
+    if (meters[key]) { meters[key].root.remove(); delete meters[key]; }
+    if (Array.isArray(state.events)) {
+      state.events = state.events.filter((e) => e.type !== key);
+      rebuildLog(state.events);
+    }
+    await loadCustom();
+    refreshQueryTypes();
+    loadStatus();
+    $("delClassMsg").textContent = "已删除类别「" + name + "」";
+    return true;
+  } catch (err) {
+    $("delClassMsg").textContent = "删除失败：" + err.message;
+    return false;
+  }
+}
+
+$("delClassBtn").addEventListener("click", () => removeCustomClass($("delClassSel").value));
 
 async function uploadClip(fileArg) {
   const f = fileArg || $("upFile").files[0];
