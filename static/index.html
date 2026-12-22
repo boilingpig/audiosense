@@ -708,12 +708,17 @@
         <span class="msg" id="upMsg"></span>
       </div>
       <div class="io-row">
-        <label class="vh" for="customFile">选择新类录音</label>
+        <label class="vh" for="customFile">选择新类录音（可多选）</label>
+        <select id="customTarget" title="新建类别或追加到已有类别"><option value="">新建类别</option></select>
         <input type="text" id="customName" placeholder="新类别名，如：敲锣" />
-        <input class="file" type="file" id="customFile" accept="audio/*" />
-        <button type="button" class="btn ghost" id="customRecBtn">录音</button>
+        <input class="file" type="file" id="customFile" accept="audio/*" multiple />
+        <button type="button" class="btn ghost" id="customRecBtn">录音一段</button>
         <button type="button" class="btn ghost" id="customBtn">上传并注册</button>
         <span class="msg" id="customMsg"></span>
+      </div>
+      <div class="io-row">
+        <button type="button" class="btn ghost" id="customClearBtn">清空已录</button>
+        <span class="msg" id="customPendingMsg"></span>
       </div>
       <div class="io-row">
         <label class="vh" for="delClassSel">选择要删除的自定义类别</label>
@@ -1329,7 +1334,8 @@ async function loadCustom() {
       chip.className = "count";
       chip.innerHTML =
         '<i class="dot" style="background:' + TYPES[c.key].color + '"></i>' +
-        c.name + " <b>阈值 " + Number(c.threshold).toFixed(2) + "</b>" +
+        c.name + " <b>阈值 " + Number(c.threshold).toFixed(2) + " · " +
+        (c.samples ?? 0) + " 段</b>" +
         ' <button type="button" class="play" aria-label="删除自定义类别" ' +
         'style="width:22px;height:22px;box-shadow:none;background:transparent">×</button>';
       chip.querySelector("button").addEventListener("click", () => removeCustomClass(c.name));
@@ -1346,8 +1352,19 @@ async function loadCustom() {
       sel.appendChild(o);
     }
     if (prev && Array.from(sel.options).some((o) => o.value === prev)) sel.value = prev;
+    // 追加样本下拉框：新建类别 + 当前已有类别
+    const tgt = $("customTarget");
+    const prevT = tgt.value;
+    tgt.innerHTML = '<option value="">新建类别</option>';
+    for (const c of j.classes || []) {
+      const o = document.createElement("option");
+      o.value = c.name;
+      o.textContent = "追加样本到：" + c.name + "（已有 " + (c.samples ?? 0) + " 段）";
+      tgt.appendChild(o);
+    }
+    if (prevT && Array.from(tgt.options).some((o) => o.value === prevT)) tgt.value = prevT;
     if (!(j.classes || []).length) {
-      box.innerHTML = '<span class="msg">还没有自定义类别：上传一段 ≥2 秒的干净录音并起个名字即可注册。</span>';
+      box.innerHTML = '<span class="msg">还没有自定义类别：录满 3 段（或一次选 3 个以上文件）≥2 秒的干净录音并起个名字即可注册；以后还可以继续追加样本。</span>';
     }
   } catch (err) { /* 忽略 */ }
 }
@@ -1406,23 +1423,54 @@ async function uploadClip(fileArg) {
   }
 }
 
+// 网页现场录制、等待一起注册的片段（File 对象）
+const customPending = [];
+
+function renderCustomPending() {
+  const msg = $("customPendingMsg");
+  if (!msg) return;
+  msg.textContent = customPending.length
+    ? "已录 " + customPending.length + " 段待注册（新类别至少 3 段；追加到已有类别 1 段起）"
+    : "";
+}
+
 async function registerCustom(fileArg) {
-  const name = $("customName").value.trim();
-  const f = fileArg || $("customFile").files[0];
-  if (!name) { $("customMsg").textContent = "请填写类别名"; return; }
-  if (!f) { $("customMsg").textContent = "请选择一段录音或点「录音」"; return; }
-  $("customMsg").textContent = "注册中…";
+  const files = [];
+  if (fileArg) files.push(fileArg);
+  files.push(...Array.from(($("customFile").files || [])));
+  files.push(...customPending);
+  const target = ($("customTarget") && $("customTarget").value) || "";
+  const name = target || $("customName").value.trim();
+  const isNew = !target;
+  if (!name) {
+    $("customMsg").textContent = "请填写新类别名，或选择要追加的已有类别";
+    return;
+  }
+  if (!files.length) {
+    $("customMsg").textContent = "请选择录音文件，或点「录音一段」录满 3 段";
+    return;
+  }
+  if (isNew && files.length < 3) {
+    $("customMsg").textContent =
+      "新类别至少需要 3 段录音（当前 " + files.length + " 段，可继续录音或再选文件）";
+    return;
+  }
+  $("customMsg").textContent = "注册中（" + files.length + " 段）…";
   const fd = new FormData();
-  fd.append("file", f);
+  files.forEach((f) => fd.append("files", f, f.name || "clip.wav"));
   fd.append("name", name);
   try {
     const j = await (await fetch("/api/custom/add", { method: "POST", body: fd })).json();
     if (!j.ok) { $("customMsg").textContent = "失败：" + (j.error || "未知错误"); return; }
+    const appended = (j["class"].samples || 0) > (j.samples_added || 0);
     $("customMsg").textContent =
-      "已注册「" + j["class"].name + "」：" + j.windows + " 个窗口，阈值 " +
-      j["class"].threshold;
+      (appended ? "已追加" : "已注册") + "「" + j["class"].name + "」：" +
+      j.samples_added + " 段 / " + j.windows + " 个窗口，累计 " +
+      j["class"].samples + " 段，阈值 " + j["class"].threshold;
     $("customName").value = "";
     $("customFile").value = "";
+    customPending.length = 0;
+    renderCustomPending();
     await loadCustom();
   } catch (err) {
     $("customMsg").textContent = "失败：" + err.message;
@@ -1531,7 +1579,7 @@ async function toggleRecord(which) {
   mr.onstop = async () => {
     clearTimeout(timer);
     stream.getTracks().forEach((t) => t.stop());
-    btn.textContent = "录音";
+    btn.textContent = which === "upload" ? "录音" : "录音一段";
     btn.classList.remove("recording");
     _recorders[which] = null;
     msg.textContent = "正在处理录音…";
@@ -1541,7 +1589,12 @@ async function toggleRecord(which) {
       const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "");
       const file = new File([wavBlob], "录音_" + stamp + ".wav", { type: "audio/wav" });
       if (which === "upload") await uploadClip(file);
-      else await registerCustom(file);
+      else {
+        customPending.push(file);
+        renderCustomPending();
+        msg.textContent = "已录下第 " + customPending.length +
+          " 段；新类别至少 3 段，可继续点「录音一段」，或点「上传并注册」";
+      }
     } catch (err) {
       msg.textContent = "录音处理失败：" + (err.message || err);
     }
@@ -1556,6 +1609,11 @@ async function toggleRecord(which) {
 
 $("upBtn").addEventListener("click", () => uploadClip());
 $("customBtn").addEventListener("click", () => registerCustom());
+$("customClearBtn").addEventListener("click", () => {
+  customPending.length = 0;
+  renderCustomPending();
+  $("customMsg").textContent = "已清空待注册录音";
+});
 $("upRecBtn").addEventListener("click", () => toggleRecord("upload"));
 $("customRecBtn").addEventListener("click", () => toggleRecord("custom"));
 

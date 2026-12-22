@@ -18,6 +18,7 @@
     python src/custom_classes.py remove 敲锣
 """
 import argparse
+import hashlib
 import json
 import sys
 import time
@@ -30,6 +31,8 @@ from config import MODELS_DIR, ROOT, SAMPLE_RATE  # noqa: E402
 
 META_PATH = MODELS_DIR / "custom_classes.json"
 CENT_PATH = MODELS_DIR / "custom_centroids.npy"
+PROTO_PATH = MODELS_DIR / "custom_prototypes.npz"
+MIN_REGISTER_SAMPLES = 3      # 新类至少需要的段数
 DEFAULT_THRESHOLD = 0.70
 MIN_THRESHOLD = 0.30
 MAX_CLASSES = 30
@@ -81,6 +84,29 @@ def _save(meta, cents):
                          encoding="utf-8")
 
 
+# ---- 每段录音各自的原型（提高多样本时的准确度）----
+def _proto_key(key):
+    return "p_" + hashlib.md5(key.encode("utf-8")).hexdigest()[:12]
+
+
+def _load_protos():
+    if not PROTO_PATH.exists():
+        return {}
+    try:
+        d = np.load(PROTO_PATH, allow_pickle=False)
+        return {k: d[k].astype(np.float32) for k in d.files}
+    except Exception:
+        return {}
+
+
+def _save_protos(protos):
+    MODELS_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = PROTO_PATH.with_name("custom_prototypes.tmp.npz")
+    with open(tmp, "wb") as fh:
+        np.savez(fh, **{k: np.asarray(v, dtype=np.float32) for k, v in protos.items()})
+    tmp.replace(PROTO_PATH)
+
+
 def list_classes():
     """返回自定义类别列表（不含向量，供接口/界面用）。"""
     meta, _ = _load()
@@ -89,6 +115,7 @@ def list_classes():
         out.append({"key": m["key"], "name": m["name"], "label": m.get("label", m["name"]),
                     "threshold": m.get("threshold", DEFAULT_THRESHOLD),
                     "samples": m.get("samples", 0),
+                    "windows": m.get("windows", 0),
                     "created_at": m.get("created_at", ""),
                     "color": m.get("color", "#64748b")})
     return out
@@ -153,52 +180,95 @@ def embed_windows(y, sr, backbone, batch=8):
     return np.concatenate(embs, axis=0)
 
 
-def add_class(name, embeddings, threshold=None, samples=1):
-    """用一组嵌入注册/更新一个新类，返回其元数据。"""
-    name = name.strip()
+def add_samples(name, embeddings_list, threshold=None):
+    """用多段录音的嵌入注册/追加一个新类。
+
+    embeddings_list: 每段录音的窗口嵌入 (n_windows, D)，列表长度 = 段数。
+    新类别至少需要 MIN_REGISTER_SAMPLES 段；已有类别可以继续追加。
+    类质心 = 所有样本所有窗口的均值（按窗口数加权）；另外为每段录音保存一个
+    样本原型，打分时取"类质心 + 各样本原型"中的最大相似度，样本越多覆盖越全面。
+    """
+    name = (name or "").strip()
     if not name:
         raise ValueError("类别名不能为空")
-    E = _norm(np.asarray(embeddings, dtype=np.float32))
-    if E.ndim == 1:
-        E = E.reshape(1, -1)
-    meta, cents = _load()
-    if len(cents) and cents.shape[1] != E.shape[1]:
-        raise ValueError(
-            f"已有自定义类别的嵌入维度为 {cents.shape[1]}，当前为 {E.shape[1]}；"
-            "切换骨干后请先删除旧的自定义类别")
-    cent = _norm(E.mean(axis=0))
-    key = _key(name)
-    # 从本样本自算一个建议阈值：同类窗与质心的相似度偏低的那一端
-    sims = E @ cent
-    auto_thr = float(np.percentile(sims, 15) - 0.05)
-    # 实测：未见过的同类样本与质心相似度多在 0.6~0.9，
-    # 不同类也能到 0.55~0.73，所以范围压在 0.50~0.68，并且靠"相对判断"兜底。
-    auto_thr = max(0.50, min(0.68, auto_thr))
-    thr = float(threshold) if threshold and threshold > 0 else auto_thr
-    thr = max(MIN_THRESHOLD, min(0.99, thr))
+    E_list = []
+    for e in embeddings_list or []:
+        a = _norm(np.asarray(e, dtype=np.float32))
+        if a.ndim == 1:
+            a = a.reshape(1, -1)
+        if a.size:
+            E_list.append(a)
+    if not E_list:
+        raise ValueError("没有可用的嵌入")
+    dim = E_list[0].shape[1]
+    E_list = [a for a in E_list if a.shape[1] == dim]
+    E_all = np.concatenate(E_list, axis=0)
+    n_new = len(E_list)
+    w_new = int(len(E_all))
 
+    meta, cents = _load()
+    if len(cents) and cents.shape[1] != dim:
+        raise ValueError(
+            f"已有自定义类别的嵌入维度为 {cents.shape[1]}，当前为 {dim}；"
+            "切换骨干后请先删除旧的自定义类别")
+
+    key = _key(name)
+    protos = _load_protos()
+    pk = _proto_key(key)
     idx = next((i for i, m in enumerate(meta) if m["key"] == key), None)
+    if idx is None and n_new < MIN_REGISTER_SAMPLES:
+        raise ValueError(
+            f"新类别至少需要 {MIN_REGISTER_SAMPLES} 段录音（当前 {n_new} 段）")
+    if idx is None and len(meta) >= MAX_CLASSES:
+        raise ValueError(f"自定义类别已达上限 {MAX_CLASSES}，请先删除一个")
+
+    cent = _norm(E_all.mean(axis=0))
+    # 每段录音一个样本原型（段内窗口平均），用于提高多样本时的召回
+    new_protos = np.stack([_norm(e.mean(axis=0)) for e in E_list])
+
+    # 自动阈值：从本批样本的窗口与质心相似度分布的低端来定
+    sims = E_all @ cent
+    auto_thr = float(np.percentile(sims, 15) - 0.05)
+    auto_thr = max(0.50, min(0.68, auto_thr))
+    user_thr = float(threshold) if threshold and float(threshold) > 0 else None
+
     if idx is None:
-        if len(meta) >= MAX_CLASSES:
-            raise ValueError(f"自定义类别已达上限 {MAX_CLASSES}，请先删除一个")
+        thr = max(MIN_THRESHOLD, min(0.99, user_thr or auto_thr))
         meta.append({"key": key, "name": name, "label": name,
-                     "threshold": round(thr, 3), "samples": int(samples),
+                     "threshold": round(thr, 3), "samples": n_new,
+                     "windows": w_new,
                      "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
                      "color": _color(len(meta))})
         cents = np.vstack([cents, cent[None, :]]) if len(cents) else cent[None, :]
+        old_p = protos.get(pk)
+        protos[pk] = new_protos if old_p is None or not len(old_p) \
+            else np.vstack([old_p, new_protos])
     else:
-        # 合并：按样本数加权平均后归一化
         old_n = max(1, int(meta[idx].get("samples", 1)))
-        cent = _norm((cents[idx] * old_n + cent * samples) / (old_n + samples))
+        old_w = max(1, int(meta[idx].get("windows", old_n)))
+        # 合并类质心：按窗口数加权
+        cent = _norm((cents[idx] * old_w + cent * w_new) / (old_w + w_new))
         cents[idx] = cent
-        meta[idx]["samples"] = old_n + int(samples)
-        meta[idx]["threshold"] = round(thr, 3)
+        meta[idx]["samples"] = old_n + n_new
+        meta[idx]["windows"] = old_w + w_new
+        if user_thr is not None:
+            meta[idx]["threshold"] = round(max(MIN_THRESHOLD, min(0.99, user_thr)), 3)
         meta[idx]["created_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        old_p = protos.get(pk)
+        protos[pk] = new_protos if old_p is None or not len(old_p) \
+            else np.vstack([old_p, new_protos])
+
     _save(meta, cents)
+    _save_protos(protos)
     for c in list_classes():
         if c["key"] == key:
             return c
     return list_classes()[-1]
+
+
+def add_class(name, embeddings, threshold=None, samples=1):
+    """兼容旧接口：用一段录音的嵌入注册/追加（samples 参数已不使用）。"""
+    return add_samples(name, [embeddings], threshold=threshold)
 
 
 def remove_class(name):
@@ -210,7 +280,23 @@ def remove_class(name):
     meta.pop(idx)
     cents = np.delete(cents, idx, axis=0) if len(cents) else cents
     _save(meta, cents)
+    protos = _load_protos()
+    if protos.pop(_proto_key(key), None) is not None:
+        _save_protos(protos)
     return True
+
+
+def _class_sims(e, meta, cents, protos):
+    """每个自定义类与窗口嵌入的相似度：取类质心与各样本原型中的最大值。"""
+    out = {}
+    cent_sims = cents @ e
+    for m, s in zip(meta, cent_sims):
+        best = float(s)
+        p = protos.get(_proto_key(m["key"]))
+        if p is not None and len(p) and p.shape[1] == e.shape[0]:
+            best = max(best, float(np.max(p @ e)))
+        out[m["key"]] = best
+    return out
 
 
 def score(emb):
@@ -219,8 +305,7 @@ def score(emb):
     if not meta or len(cents) == 0:
         return {}
     e = _norm(np.asarray(emb, dtype=np.float32).reshape(1, -1))[0]
-    sims = cents @ e
-    return {m["key"]: float(s) for m, s in zip(meta, sims)}
+    return _class_sims(e, meta, cents, _load_protos())
 
 
 # ---- 基础类质心（用于相对判断）：按嵌入维度选择对应文件 ----
@@ -265,6 +350,7 @@ def score_relative(emb):
     CED 嵌入有明显各向异性：任意两段音频余弦相似度都在 0.95~0.98，
     绝对阈值区分不开，必须相对判断——新类必须比"最像的基础类"还像，才算命中。
     基础类质心按嵌入维度加载（CED 768 / PANNs 2048），维度不匹配时 base_max=0。
+    自定义类相似度取"类质心 + 各样本原型"的最大值，样本越多覆盖越全面。
     """
     meta, cents = _load()
     e = _norm(np.asarray(emb, dtype=np.float32).reshape(1, -1))[0]
@@ -272,7 +358,7 @@ def score_relative(emb):
     base_max = float(np.max(base @ e)) if base is not None else 0.0
     sims = {}
     if meta and len(cents) and cents.shape[1] == e.shape[0]:
-        sims = {m["key"]: float(s) for m, s in zip(meta, cents @ e)}
+        sims = _class_sims(e, meta, cents, _load_protos())
     return sims, base_max
 
 
@@ -287,9 +373,9 @@ def main():
     ap = argparse.ArgumentParser(description="自定义类别管理")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list", help="列出所有自定义类别")
-    a = sub.add_parser("add", help="用一段 wav 注册新类")
+    a = sub.add_parser("add", help="用多段 wav 注册新类（新类至少 3 段）")
     a.add_argument("name")
-    a.add_argument("wav")
+    a.add_argument("wav", nargs="+")
     a.add_argument("--threshold", type=float, default=None)
     r = sub.add_parser("remove", help="删除一个自定义类")
     r.add_argument("name")
@@ -315,11 +401,17 @@ def main():
     if backbone is None:
         print(f"模型不可用：{err}")
         return 1
-    y, sr = librosa.load(args.wav, sr=SAMPLE_RATE, mono=True)
-    embs = embed_windows(y, sr, backbone)
-    meta = add_class(args.name, embs, threshold=args.threshold,
-                     samples=1)
-    print(f"已注册 [{meta['name']}]：{len(embs)} 个窗口，阈值 {meta['threshold']}")
+    emb_list = []
+    for path in args.wav:
+        y, sr = librosa.load(path, sr=SAMPLE_RATE, mono=True)
+        emb_list.append(embed_windows(y, sr, backbone))
+    try:
+        meta = add_samples(args.name, emb_list, threshold=args.threshold)
+    except ValueError as exc:
+        print(f"注册失败：{exc}")
+        return 1
+    print(f"已注册/追加 [{meta['name']}]：{meta['samples']} 段录音，"
+          f"{sum(len(e) for e in emb_list)} 个窗口，阈值 {meta['threshold']}")
     return 0
 
 

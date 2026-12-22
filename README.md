@@ -18,7 +18,7 @@
 | 双路融合 | 骨干 AudioSet 527 类标签映射 + 信号处理规则加权，模型"不表态"时采信物理判据 |
 | 告警策略引擎 | 事件状态机 + N-of-M 投票 + 滞回阈值 + 跨类互斥仲裁 + 物理门控，规则外置可热加载 |
 | 环境自校准 | 一键学习当前房间底噪画像，自适应抬高门限并压制底噪相似窗，专治宿舍风扇/空调误报 |
-| 自定义新类 | 少样本注册（嵌入质心 + 余弦相似度 + 相对判断），上传一段干净录音即可教它认识新声音 |
+| 自定义新类 | 少样本注册（嵌入质心 + 样本原型 + 余弦相似度 + 相对判断）：新类别需录 3 段，之后可继续追加样本 |
 | 实时网页 | 麦克风 / 文件回放热切换，WebSocket 20 帧/秒推送，事件回放、得分表、历史统计 |
 | 上传识别 | 网页直接上传 wav/mp3/m4a 等录音，保存到 `data/uploads` 并离线识别返回事件 |
 | SQLite 事件库 | `sessions / events / incidents` 三表，30 秒内同类事件自动聚合为一次告警，支持筛选分页与 CSV 导出 |
@@ -110,7 +110,8 @@ python _tools\train_8cls.py --train   --backbone ced
 - **当前得分**：8 类事件实时得分条；只有"已确认"的事件才会点亮，避免底噪尖峰导致横跳
 - **事件记录**：按时间倒序，含得分、持续时间、告警等级，点「回放」听对应音频片段
 - **上传录音**：上传一段录音（或点「录音」现场录一段，自动转 WAV 并上传）→ 保存到 `data/uploads` → 离线识别并返回事件
-- **自定义新类**：上传或现场录一段 ≥2 秒的干净录音并起名 → 注册为新事件类别（少样本原型法）
+- **自定义新类**：录满 **3 段**（或一次选 3 个以上文件）≥2 秒的干净录音并起名 → 注册为新事件类别；
+  之后在「追加样本」下拉框选已有类别，再录 1 段即可继续追加，样本越多类质心与样本原型越稳（少样本原型法）
 - **环境自校准**：点「学习当前环境」录 8 秒安静底噪 → 生成环境画像并自动启用；页脚显示当前校准名
 - **事件查询与告警聚合**：按类型/等级/时间筛选事件明细（分页）、查看 30 秒聚合后的告警列表、导出 CSV
 - **历史统计**：最近 24 小时按小时分布与按类型累计（来自 SQLite）
@@ -127,8 +128,9 @@ python src\pipeline.py data\raw\cry_01.wav --save-clips
 # 终端实时流（不开网页）
 python src\stream.py --replay data\raw\cry_02.wav
 
-# 自定义新类管理
-python src\custom_classes.py add 敲锣 data\raw\xxx.wav
+# 自定义新类管理（新类至少 3 段；已有类别可继续追加）
+python src\custom_classes.py add 敲锣 data\raw\knock_01.wav data\raw\knock_02.wav data\raw\knock_03.wav
+python src\custom_classes.py add 敲锣 data\raw\knock_04.wav        # 追加一段
 python src\custom_classes.py list
 python src\custom_classes.py remove 敲锣
 

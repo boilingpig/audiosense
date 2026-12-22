@@ -518,8 +518,12 @@ async def upload_audio_file(name: str):
 
 
 # ---------------------------------------------------------------- 自定义新类（少样本注册）
-def _register_custom(raw: bytes, filename: str, name: str, threshold: float):
-    """上传一段录音 → 提取嵌入 → 注册为新类别（同步函数，跑在线程池）。"""
+def _register_custom(raws, filenames, name, threshold):
+    """上传多段录音 → 提取嵌入 → 注册/追加为新类别（同步函数，跑在线程池）。
+
+    新类别至少需要 custom_classes.MIN_REGISTER_SAMPLES 段；已有类别可继续追加。
+    多段录音会合并成更稳的类质心，并为每段保存一个样本原型用于打分。
+    """
     import librosa
     import soundfile as sf
     import custom_classes as cc
@@ -532,29 +536,48 @@ def _register_custom(raw: bytes, filename: str, name: str, threshold: float):
     if len(name) > 24:
         raise ValueError("类别名太长（最多 24 个字符）")
 
+    existing = {c["name"] for c in cc.list_classes()}
+    is_new = name not in existing
+    if is_new and len(raws) < cc.MIN_REGISTER_SAMPLES:
+        raise ValueError(
+            f"新类别至少需要 {cc.MIN_REGISTER_SAMPLES} 段录音（当前 {len(raws)} 段）；"
+            "可以点「录音」录满 3 段，或一次选中多个文件")
+
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    suffix = Path(filename or "clip.wav").suffix.lower() or ".wav"
-    tmp = UPLOAD_DIR / f".custom_tmp{suffix}"
-    tmp.write_bytes(raw)
-    try:
-        y, _ = librosa.load(str(tmp), sr=SAMPLE_RATE, mono=True)
-    finally:
-        tmp.unlink(missing_ok=True)
-    dur = len(y) / SAMPLE_RATE
-    if dur < 2.0:
-        raise ValueError(f"录音太短（{dur:.1f}s），注册新类至少需要 2 秒干净录音")
-    if dur > MAX_UPLOAD_SEC:
-        raise ValueError(f"录音太长（{dur:.1f}s），请裁剪到 {MAX_UPLOAD_SEC:.0f} 秒以内")
+    emb_list, saved, durs = [], [], []
+    for i, (raw, filename) in enumerate(zip(raws, filenames), start=1):
+        suffix = Path(filename or "clip.wav").suffix.lower() or ".wav"
+        tmp = UPLOAD_DIR / f".custom_tmp_{i}{suffix}"
+        tmp.write_bytes(raw)
+        try:
+            y, _ = librosa.load(str(tmp), sr=SAMPLE_RATE, mono=True)
+        finally:
+            tmp.unlink(missing_ok=True)
+        dur = len(y) / SAMPLE_RATE
+        if dur < 2.0:
+            raise ValueError(
+                f"第 {i} 段录音太短（{dur:.1f}s），每段至少需要 2 秒干净录音")
+        if dur > MAX_UPLOAD_SEC:
+            raise ValueError(
+                f"第 {i} 段录音太长（{dur:.1f}s），请裁剪到 {MAX_UPLOAD_SEC:.0f} 秒以内")
+        safe = re.sub(r"[^\w\u4e00-\u9fff.-]+", "_", Path(filename).stem)[:32] or "sample"
+        out = UPLOAD_DIR / f"cls_{safe}_{time.strftime('%H%M%S')}_{i}.wav"
+        n = 1
+        while out.exists():
+            out = out.with_name(out.stem + f"_{n}" + out.suffix)
+            n += 1
+        sf.write(out, y, SAMPLE_RATE, subtype="PCM_16")
+        embs = cc.embed_windows(y, SAMPLE_RATE, MODEL["backbone"])
+        emb_list.append(embs)
+        saved.append(out.name)
+        durs.append(round(dur, 2))
 
-    safe = re.sub(r"[^\w\u4e00-\u9fff.-]+", "_", Path(filename).stem)[:40] or "sample"
-    out = UPLOAD_DIR / f"cls_{safe}_{time.strftime('%H%M%S')}.wav"
-    sf.write(out, y, SAMPLE_RATE, subtype="PCM_16")
-
-    embs = cc.embed_windows(y, SAMPLE_RATE, MODEL["backbone"])
-    meta = cc.add_class(name, embs, threshold=(threshold if threshold > 0 else None),
-                        samples=1)
-    return {"ok": True, "class": meta, "windows": int(len(embs)),
-            "file": out.name, "duration": round(dur, 2)}
+    meta = cc.add_samples(name, emb_list,
+                          threshold=(threshold if threshold > 0 else None))
+    return {"ok": True, "class": meta,
+            "windows": int(sum(len(e) for e in emb_list)),
+            "samples_added": len(emb_list),
+            "files": saved, "durations": durs}
 
 
 @app.get("/api/custom")
@@ -564,21 +587,37 @@ async def custom_list():
 
 
 @app.post("/api/custom/add")
-async def custom_add(file: UploadFile = File(...), name: str = Form(...),
-                     threshold: float = Form(0.0)):
-    raw = await file.read()
-    if not raw:
-        return JSONResponse({"ok": False, "error": "文件为空"}, status_code=400)
-    if len(raw) > MAX_UPLOAD_MB * 1024 * 1024:
-        return JSONResponse({"ok": False,
-                             "error": f"文件超过 {MAX_UPLOAD_MB}MB 上限"},
+async def custom_add(name: str = Form(...), threshold: float = Form(0.0),
+                     files: list[UploadFile] | None = File(None),
+                     file: UploadFile | None = File(None)):
+    """注册/追加自定义类别：一次可传多段录音（字段名 files，兼容旧字段 file）。"""
+    ups = list(files or [])
+    if file is not None:
+        ups.append(file)
+    if not ups:
+        return JSONResponse({"ok": False, "error": "请至少上传一段录音"},
                             status_code=400)
+    raw_list, name_list = [], []
+    for u in ups:
+        raw = await u.read()
+        if not raw:
+            return JSONResponse({"ok": False,
+                                 "error": f"文件为空：{u.filename}"},
+                                status_code=400)
+        if len(raw) > MAX_UPLOAD_MB * 1024 * 1024:
+            return JSONResponse(
+                {"ok": False,
+                 "error": f"文件超过 {MAX_UPLOAD_MB}MB 上限：{u.filename}"},
+                status_code=400)
+        raw_list.append(raw)
+        name_list.append(u.filename or "clip.wav")
     try:
-        res = await run_in_threadpool(_register_custom, raw,
-                                      file.filename or "clip.wav", name, threshold)
+        res = await run_in_threadpool(_register_custom, raw_list, name_list,
+                                      name, threshold)
     except Exception as exc:
         return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
-    print(f"[自定义类] 注册「{name}」成功（{res['windows']} 个窗口）")
+    print(f"[自定义类] {name}：本次 {res['samples_added']} 段，"
+          f"累计 {res['class']['samples']} 段，{res['windows']} 个窗口")
     return res
 
 
