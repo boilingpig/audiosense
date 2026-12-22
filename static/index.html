@@ -1217,6 +1217,7 @@ async function loadSources() {
   try {
     const data = await (await fetch("/api/sources")).json();
     const sel = $("src");
+    const prev = sel.value;
     sel.innerHTML = "";
 
     const groups = new Map();
@@ -1237,10 +1238,15 @@ async function loadSources() {
       sel.appendChild(og);
     }
 
-    const prefer = ["1Ro0FgMWTUE_120_130.wav", "-6Vtt4ubkC8_78_88.wav"];
-    for (const p of prefer) {
-      const hit = Array.from(sel.options).find((o) => o.textContent.startsWith(p));
-      if (hit) { sel.value = hit.value; break; }
+    // 刷新列表时尽量保留当前选中的素材，避免打断正在回放的文件
+    if (prev && Array.from(sel.options).some((o) => o.value === prev)) {
+      sel.value = prev;
+    } else {
+      const prefer = ["1Ro0FgMWTUE_120_130.wav", "-6Vtt4ubkC8_78_88.wav"];
+      for (const p of prefer) {
+        const hit = Array.from(sel.options).find((o) => o.textContent.startsWith(p));
+        if (hit) { sel.value = hit.value; break; }
+      }
     }
     if (!sel.options.length) {
       sel.innerHTML = '<option value="">没有素材，先运行 fetch_desed.py</option>';
@@ -1271,8 +1277,17 @@ async function switchMode(mode) {
 
 $("btnMic").addEventListener("click", () => switchMode("mic"));
 $("btnReplay").addEventListener("click", () => switchMode("replay"));
+// 回放模式下更换素材 / 改循环设置：立刻生效，不必再点一次「回放文件」
+let replayTimer = null;
+function requestReplaySwitch() {
+  clearTimeout(replayTimer);
+  replayTimer = setTimeout(() => switchMode("replay"), 150);
+}
+$("src").addEventListener("change", () => {
+  if (state.kind === "replay") requestReplaySwitch();
+});
 $("loop").addEventListener("change", () => {
-  if (state.kind === "replay") switchMode("replay");
+  if (state.kind === "replay") requestReplaySwitch();
 });
 
 /* ================================================================
