@@ -11,6 +11,7 @@
 """
 import argparse
 import os
+import threading
 import time
 from collections import deque
 from pathlib import Path
@@ -399,6 +400,91 @@ def mic_blocks(device=None):
             yield block
 
 
+class ReplayAudioPlayer:
+    """回放录音文件时，把同一份音频同步外放到电脑默认扬声器（独立线程）。
+
+    为什么单独开线程、不直接在 file_blocks 里 write：
+    检测线程每 0.5 秒要做一次模型推理，耗时会把"逐块写声卡"的节奏拖慢/拖断，
+    导致外放音频卡顿、比检测慢。这里独立按实时速率写 OutputStream，
+    与检测解耦；循环间隔写 1 秒静音，与 file_blocks 的 1 秒间隔一致。
+    没有输出设备/打开失败时只打印警告，自动降级为静默检测。
+    """
+
+    def __init__(self, path, loop=True, speed=1.0):
+        self.path = Path(path)
+        self.loop = bool(loop)
+        self.speed = max(float(speed or 1.0), 0.1)
+        self.stop_event = threading.Event()
+        self._thread = None
+
+    def start(self):
+        self._thread = threading.Thread(target=self._run, daemon=True,
+                                        name="replay-audio")
+        self._thread.start()
+
+    def stop(self):
+        self.stop_event.set()
+        if self._thread is not None and self._thread.is_alive():
+            self._thread.join(timeout=1.5)
+
+    def _run(self):
+        try:
+            import sounddevice as sd
+
+            # 用 soundfile 直接读 wav（比 librosa 首次导入快得多，避免外放延迟）
+            try:
+                import soundfile as sf
+                data, sr = sf.read(str(self.path), dtype="float32", always_2d=True)
+                y = data.mean(axis=1)
+                if sr != SAMPLE_RATE and len(y):
+                    try:
+                        from math import gcd
+
+                        from scipy.signal import resample_poly
+                        g = gcd(int(sr), SAMPLE_RATE)
+                        y = resample_poly(y, SAMPLE_RATE // g, int(sr) // g)
+                    except Exception:
+                        n2 = max(1, int(round(len(y) * SAMPLE_RATE / sr)))
+                        y = np.interp(np.linspace(0, len(y) - 1, n2),
+                                      np.arange(len(y)), y)
+                y = np.asarray(y, dtype=np.float32)
+            except Exception:
+                import librosa
+                y, _ = librosa.load(str(self.path), sr=SAMPLE_RATE, mono=True)
+                y = np.asarray(y, dtype=np.float32)
+            if not len(y):
+                return
+            if abs(self.speed - 1.0) > 1e-3:
+                # 倍速：按比例压缩/拉伸采样长度（时长变为 1/speed）
+                n2 = max(1, int(round(len(y) / self.speed)))
+                y = np.interp(np.linspace(0, len(y) - 1, n2),
+                              np.arange(len(y)), y).astype(np.float32)
+            n = max(1, int(SAMPLE_RATE * 0.05))        # 50ms 一块
+            silence = np.zeros((n, 1), dtype=np.float32)
+            with sd.OutputStream(samplerate=SAMPLE_RATE, channels=1,
+                                 dtype="float32") as st:
+                print(f"[声音] 外放 {self.path.name}（默认输出设备）")
+                while not self.stop_event.is_set():
+                    for i in range(0, len(y), n):
+                        if self.stop_event.is_set():
+                            return
+                        block = y[i:i + n].reshape(-1, 1)
+                        if block.shape[0] < n:
+                            block = np.vstack([block, np.zeros((n - block.shape[0], 1),
+                                                               dtype=np.float32)])
+                        st.write(block)
+                    if not self.loop:
+                        return
+                    # 与 file_blocks 的循环间隔一致：1 秒静音
+                    deadline = time.time() + 1.0
+                    while time.time() < deadline:
+                        if self.stop_event.is_set():
+                            return
+                        st.write(silence)
+        except Exception as exc:
+            print(f"[警告] 外放音频不可用（{exc}），继续静默检测")
+
+
 def file_blocks(path, speed=1.0, blocksize_ms=50, loop=False):
     """把 wav 当作实时流回放：yield float32 单声道块。loop=True 时循环播放（演示用）。"""
     import librosa
@@ -421,6 +507,8 @@ def main():
     ap = argparse.ArgumentParser(description="阶段4：实时事件检测（终端模式）")
     ap.add_argument("--replay", help="回放指定 wav 而不是用麦克风")
     ap.add_argument("--speed", type=float, default=1.0, help="回放倍速")
+    ap.add_argument("--play", action="store_true",
+                    help="回放文件时同时外放声音到电脑默认扬声器")
     ap.add_argument("--device", type=int, default=None, help="麦克风设备号")
     ap.add_argument("--fallback-only", action="store_true")
     ap.add_argument("--backbone", default=BACKBONE, choices=["ced", "panns"])
@@ -442,6 +530,10 @@ def main():
 
     blocks = (file_blocks(args.replay, args.speed) if args.replay
               else mic_blocks(args.device))
+    player = None
+    if args.replay and args.play:
+        player = ReplayAudioPlayer(args.replay, loop=False, speed=args.speed)
+        player.start()
     try:
         for block in blocks:
             events, state = det.feed(block)
@@ -455,6 +547,9 @@ def main():
                       f"（{evt['score']:.2f}，持续 {evt['duration']}s）")
     except KeyboardInterrupt:
         print("\n[结束]")
+    finally:
+        if player is not None:
+            player.stop()
     print(f"\n共检测到 {len(det.events)} 个事件")
 
 

@@ -106,7 +106,7 @@ python _tools\train_8cls.py --train   --backbone ced
 
 ### 网页功能
 
-- **音源切换**：顶部选择「麦克风 / 回放文件」，支持循环播放与热切换，无需重启服务
+- **音源切换**：顶部选择「麦克风 / 回放文件」，支持循环播放与热切换，无需重启服务；回放文件时默认同步外放声音到电脑默认扬声器（可用「播放声音」勾选框关闭）
 - **当前得分**：8 类事件实时得分条；只有"已确认"的事件才会点亮，避免底噪尖峰导致横跳
 - **事件记录**：按时间倒序，含得分、持续时间、告警等级，点「回放」听对应音频片段
 - **上传录音**：上传一段录音（或点「录音」现场录一段，自动转 WAV 并上传）→ 保存到 `data/uploads` → 离线识别并返回事件
@@ -154,8 +154,8 @@ python src\infer.py data\eval_desed\wav\1Ro0FgMWTUE_120_130.wav
 # 离线事件时间线
 python src\pipeline.py data\raw\cry_01.wav --save-clips
 
-# 终端实时流（不开网页）
-python src\stream.py --replay data\raw\cry_02.wav
+# 终端实时流（不开网页）；--play 同时外放声音到电脑默认扬声器
+python src\stream.py --replay data\raw\cry_02.wav --play
 
 # 自定义新类管理（新类至少 3 段；已有类别可继续追加）
 python src\custom_classes.py add 敲锣 data\raw\knock_01.wav data\raw\knock_02.wav data\raw\knock_03.wav
@@ -201,7 +201,7 @@ IDLE ──命中──▶ CANDIDATE ──N-of-M 投票 + 最短持续──▶
 | GET | `/` | 单页网页 |
 | GET | `/api/status` | 当前音源、事件数、判定参数、VAD、麦克风、校准画像 |
 | GET | `/api/sources` | 可回放素材（自录 / DESED / ESC-50 / 上传） |
-| POST | `/api/switch` | 切换音源 `{"mode":"mic"}` / `{"mode":"replay","file":"...","loop":true}` / `{"mode":"stop"}` |
+| POST | `/api/switch` | 切换音源 `{"mode":"mic"}` / `{"mode":"replay","file":"...","loop":true,"sound":true}` / `{"mode":"stop"}`（`sound` 默认 `true`，回放时外放声音） |
 | WS | `/ws` | 实时推送 `frame`（20 帧/秒）与 `event` |
 | GET | `/api/events` | 当前会话内存事件 |
 | GET | `/audio/{id}` | 事件音频片段回放 |

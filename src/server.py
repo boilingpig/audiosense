@@ -30,7 +30,8 @@ from config import (BACKBONE, DESED_EVAL_DIR, ESC50_DIR, RAW_DIR, REPORTS_DIR,
                     SAMPLE_RATE, STATIC_DIR, UPLOAD_DIR)
 from infer import EVENT_KEYS, resolve_map
 from pipeline import RULES
-from stream import StreamingDetector, file_blocks, mic_blocks
+from stream import (ReplayAudioPlayer, StreamingDetector, file_blocks,
+                    mic_blocks)
 
 import archive
 import calibration
@@ -87,9 +88,11 @@ class Session:
         self.kind = "idle"          # mic / replay / idle
         self.file = None
         self.session_id = None
+        self.player = None          # 回放模式下的外放线程
+        self.sound = False
 
     # ---------------- 生命周期 ----------------
-    def start(self, kind, path=None, loop=False, speed=1.0):
+    def start(self, kind, path=None, loop=False, speed=1.0, sound=False):
         with self._lock:
             self._stop_locked()
             if kind == "replay" and (not path or not Path(path).exists()):
@@ -98,12 +101,18 @@ class Session:
                                     force_fallback=MODEL["force_fallback"],
                                     backbone_kind=MODEL["backbone_kind"])
             stop = threading.Event()
+            player = None
             if kind == "replay":
                 src = file_blocks(path, speed, loop=loop)
+                if sound:
+                    player = ReplayAudioPlayer(path, loop=loop, speed=speed)
+                    player.start()
             else:
                 src = mic_blocks(device=MODEL.get("device"))
             self.kind = kind
             self.file = Path(path).name if path else None
+            self.player = player
+            self.sound = bool(sound) if kind == "replay" else False
             self.session_id = storage.create_session(self.kind, self.file)
             th = threading.Thread(target=self._worker, args=(src, stop, det),
                                   daemon=True)
@@ -116,6 +125,12 @@ class Session:
     def _stop_locked(self):
         if self.stop_event is not None:
             self.stop_event.set()
+        if self.player is not None:
+            try:
+                self.player.stop()
+            except Exception:
+                pass
+            self.player = None
         if self.thread is not None and self.thread.is_alive():
             self.thread.join(timeout=1.5)
         if self.session_id is not None:
@@ -125,7 +140,7 @@ class Session:
                 pass
         self.detector, self.thread, self.stop_event = None, None, None
         self.session_id = None
-        self.kind, self.file = "idle", None
+        self.kind, self.file, self.sound = "idle", None, False
 
     def stop(self):
         with self._lock:
@@ -164,6 +179,7 @@ class Session:
         return {
             "kind": self.kind,
             "file": self.file,
+            "sound": self.sound,
             "mode": MODEL["cn"],
             "events": det.events if det else [],
         }
@@ -225,6 +241,7 @@ async def status():
         "mode": snap["mode"],
         "kind": snap["kind"],
         "file": snap["file"],
+        "sound": snap.get("sound", False),
         "events": len(snap["events"]),
         "vad": vad_on,
         "mic": dev,
@@ -709,6 +726,7 @@ class SwitchReq(BaseModel):
     file: str | None = None
     loop: bool = True
     speed: float = 1.0
+    sound: bool = True        # 回放文件时是否同时外放声音到电脑默认扬声器
 
 
 @app.post("/api/switch")
@@ -722,7 +740,8 @@ async def switch(req: SwitchReq):
             # 依次尝试：data/raw、data/eval_desed/wav、原样当作路径
             candidates = [RAW_DIR / name, DESED_EVAL_DIR / name, Path(name)]
             path = next((p for p in candidates if p.exists()), candidates[0])
-            snap = SESSION.start("replay", path, loop=req.loop, speed=req.speed)
+            snap = SESSION.start("replay", path, loop=req.loop, speed=req.speed,
+                                 sound=req.sound)
         else:
             snap = SESSION.start("mic")
         return {"ok": True, "kind": snap["kind"], "file": snap["file"]}
@@ -758,6 +777,8 @@ def main():
     ap.add_argument("--speed", type=float, default=1.0)
     ap.add_argument("--loop", action="store_true", default=False,
                     help="回放循环")
+    ap.add_argument("--no-sound", action="store_true",
+                    help="回放文件时不外放声音（默认外放到电脑默认扬声器）")
     ap.add_argument("--device", type=int, default=None,
                     help="麦克风设备号（见 python src/record.py list）")
     ap.add_argument("--mic", action="store_true",
@@ -785,7 +806,8 @@ def main():
     try:
         if args.replay:
             SESSION.start("replay", RAW_DIR / args.replay if not Path(args.replay).is_absolute()
-                          else Path(args.replay), loop=args.loop, speed=args.speed)
+                          else Path(args.replay), loop=args.loop, speed=args.speed,
+                          sound=not args.no_sound)
         elif args.mic:
             SESSION.start("mic")
         else:

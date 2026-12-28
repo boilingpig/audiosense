@@ -644,6 +644,11 @@
       循环
     </label>
 
+    <label class="check" for="sound" title="回放文件时同时通过电脑扬声器播放音频">
+      <input type="checkbox" id="sound" checked />
+      播放声音
+    </label>
+
     <span class="spacer"></span>
 
     <span class="hint">
@@ -1272,6 +1277,7 @@ async function switchMode(mode) {
   if (mode === "replay") {
     body.file = $("src").value;
     body.loop = $("loop").checked;
+    body.sound = $("sound").checked;
   }
   try {
     const res = await fetch("/api/switch", {
@@ -1298,6 +1304,9 @@ $("src").addEventListener("change", () => {
   if (state.kind === "replay") requestReplaySwitch();
 });
 $("loop").addEventListener("change", () => {
+  if (state.kind === "replay") requestReplaySwitch();
+});
+$("sound").addEventListener("change", () => {
   if (state.kind === "replay") requestReplaySwitch();
 });
 
