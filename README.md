@@ -84,13 +84,14 @@ uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 #   .venv\Scripts\python.exe -m pip install -r requirements.txt
 
 # 2) 下载模型权重（带断点续传 + 完整性校验）
-python _tools\fetch_models.py            # CED-Base（默认骨干，约 343MB）
-python _tools\fetch_models.py --all      # 可选：连 PANNs 一起下（对照实验用）
+python _tools\fetch_models.py --all      # CED-Base（默认骨干，约 343MB）+ PANNs（对照/自检用，约 320MB）
+# 只做识别/演示、不做对照和完整自检时，可以只下 CED：
+#   python _tools\fetch_models.py
 
-# 3) 下载公开评测集（可选，用于演示/评测；约 692 个 clip）
+# 3) 下载公开评测集（演示、评测与完整自检需要；约 692 个 clip）
 python _tools\fetch_desed.py
 
-# 4) 交付前自检（15 项应全绿）
+# 4) 交付前自检（15 项应全绿；未下 PANNs 时可用 --fast 跳过加载权重项）
 python tests\regression.py
 
 # 5) 启动服务（默认空闲，不占用麦克风/摄像头）
