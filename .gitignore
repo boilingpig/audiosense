@@ -95,3 +95,6 @@ Thumbs.db
 desktop.ini
 ~$*
 .DS_Store
+
+# 老师提交用的压缩包（本地产物）
+submit/

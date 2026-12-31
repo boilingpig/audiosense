@@ -24,7 +24,7 @@ if not exist "%PY%" (
     echo  [ERROR] venv not found: %PY%
     echo.
     echo  Setup steps:
-    echo      uv venv --python 3.11 .venv
+    echo      uv venv --python 3.12 .venv
     echo      uv pip install --python .venv\Scripts\python.exe -r requirements.txt
     echo.
     pause

@@ -1,13 +1,13 @@
 # 环境音频智能情绪识别系统 —— 依赖清单
 #
-# 已在 **Python 3.11.18 + Windows 11 x64 + CPU** 上完整实测通过
-# （v1 写的 3.12 未在这台机器上验证；3.13/3.14 上 numpy/numba/torch 装不上）。
+# 已在 **Windows 11 x64 + Python 3.12.14 + 16GB 内存 + CPU** 上完整实测通过
+# （Python 3.11 亦可；3.13 及以上部分依赖暂无预编译轮子，不建议）。
 #
 # 国内加速：
 #   pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 #
 # 重装建议用 uv（快 10 倍，且能自动下 Python 3.11）：
-#   uv venv --python 3.11 .venv
+#   uv venv --python 3.12 .venv
 #   uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 
 # ---------- 阶段0/1：音频处理与可视化 ----------
@@ -21,13 +21,13 @@ sounddevice==0.4.7
 matplotlib==3.9.2
 
 # ---------- 阶段2：预训练骨干（CPU 版够用）----------
-# torch 2.15 是 PyPI 上 python 3.11 可装的新版；v1 固定 2.2.2 也能用
-torch>=2.2
-torchaudio>=2.2
+# 版本按实测环境固定，避免与 transformers 新版本对 torch 的要求冲突
+torch==2.2.2
+torchaudio==2.2.2
 # 原方案骨干（保留作对照实验，见 reports/backbone_compare.md）
 panns-inference==0.1.1
 # 新方案骨干 CED-Base：走 transformers 的 trust_remote_code 加载
-transformers>=4.40
+transformers==4.46.3
 safetensors
 # CED 权重下载与完整性校验（_tools/fetch.py 用标准库，无需额外依赖）
 
